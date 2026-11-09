@@ -1397,6 +1397,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			// ClassicPress deprecates jQuery UI core/mouse/sortable; avoid enqueue there.
 			$is_classicpress = ( defined( 'CLASSICPRESS_VERSION' ) || function_exists( '_cp_deprecate_wp_enqueue_scripts' ) );
 
+			global $pagenow;
+			if ( $pagenow === 'media-upload.php' && isset( $_GET['TB_iframe'] ) ) {
+				return;
+			}
+			$screen = get_current_screen();
+
 			//Register All the styles
 			wp_register_style( 'psource-chat-style', $this->get_plugin_url( '/css/psource-chat-style.css' ), array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-style.css' ) );
 			
@@ -1420,10 +1426,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			if ( false === $chat_js_version ) {
 				$chat_js_version = $this->chat_current_version;
 			}
-			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery' ), $chat_js_version, true );
+			wp_register_script( 'psource-chat-resizable', $this->get_plugin_url( '/js/psource-chat-resizable.js' ), array( 'jquery' ), $chat_js_version, true );
+			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery', 'psource-chat-resizable' ), $chat_js_version, true );
 			wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery', 'psource-chat-js' ), $this->chat_current_version, true );
-
-			$screen = get_current_screen();
 
 			//Profile Page
 			if ( $screen->id == "profile" ) {
@@ -1486,6 +1491,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					}
 				}
 
+				if ( isset($this->_registered_scripts['psource-chat-js']) ) {
+					$this->set_chat_localized();
+				}
+
 				return;
 			}
 
@@ -1541,12 +1550,14 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$this->_registered_scripts['psource-chat-js'] = 'psource-chat-js';
 
 			if ( $this->is_box_resizable_enabled() ) {
-				wp_enqueue_script( 'jquery-ui-resizable' );
-				$this->_registered_scripts['jquery-ui-resizable'] = 'jquery-ui-resizable';
+				wp_enqueue_script( 'psource-chat-resizable' );
+				$this->_registered_scripts['psource-chat-resizable'] = 'psource-chat-resizable';
 			}
 
 			wp_enqueue_script( 'psource-chat-upload-js' );
 			$this->_registered_scripts['psource-chat-upload-js'] = 'psource-chat-upload-js';
+
+			$this->set_chat_localized();
 
 		}
 
@@ -1580,7 +1591,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			if ( false === $chat_js_version ) {
 				$chat_js_version = $this->chat_current_version;
 			}
-			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery' ), $chat_js_version, true );
+			wp_register_script( 'psource-chat-resizable', $this->get_plugin_url( '/js/psource-chat-resizable.js' ), array( 'jquery' ), $chat_js_version, true );
+			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery', 'psource-chat-resizable' ), $chat_js_version, true );
 			wp_register_script( 'psource-chat-media-js', $this->get_plugin_url( '/js/psource-chat-media.js' ), array( 'jquery' ), $this->chat_current_version, true );
 		wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery' ), $this->chat_current_version, true );
 		wp_register_script( 'psource-chat-admin-js', $this->get_plugin_url( '/js/psource-chat-admin.js' ), array( 'jquery' ), $this->chat_current_version, true );
@@ -1610,8 +1622,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$this->_registered_scripts['psource-chat-js'] = 'psource-chat-js';
 
 				if ( $this->is_box_resizable_enabled() ) {
-					wp_enqueue_script( 'jquery-ui-resizable' );
-					$this->_registered_scripts['jquery-ui-resizable'] = 'jquery-ui-resizable';
+					wp_enqueue_script( 'psource-chat-resizable' );
+					$this->_registered_scripts['psource-chat-resizable'] = 'psource-chat-resizable';
 				}
 
 				wp_enqueue_script( 'psource-chat-media-js' );
@@ -1657,8 +1669,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$this->_registered_scripts['psource-chat-js'] = 'psource-chat-js';
 
 				if ( $this->is_box_resizable_enabled() ) {
-					wp_enqueue_script( 'jquery-ui-resizable' );
-					$this->_registered_scripts['jquery-ui-resizable'] = 'jquery-ui-resizable';
+					wp_enqueue_script( 'psource-chat-resizable' );
+					$this->_registered_scripts['psource-chat-resizable'] = 'psource-chat-resizable';
 				}
 
 				wp_enqueue_script( 'psource-chat-media-js' );
