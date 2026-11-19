@@ -481,6 +481,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 						if ( ( ! empty( $chat_session_transient ) ) && ( is_array( $chat_session_transient ) ) ) {
 							$chat_session_merge = wp_parse_args( $chat_session, $chat_session_transient );
+							if ( ! psource_chat_session_access( $chat_session_merge ) ) {
+								wp_send_json( array( 'errorStatus' => true, 'errorText' => __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) ), 403 );
+							}
 							if ( ( ! empty( $chat_session_merge ) ) && ( is_array( $chat_session_merge ) ) ) {
 
 								$chat_session_merge = $this->chat_session_show_via_logs( $chat_session_merge );
@@ -3277,6 +3280,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 
 			$chat_session['last_row_id'] = "__EMPTY__";
+			if ( ! psource_chat_session_access( $chat_session ) ) {
+				return '<p role="alert">' . esc_html__( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) . '</p>';
+			}
 			$this->chat_session_update_message_rows_deleted( $chat_session );
 
 			// If we have the old 'current_user' array item we convert it to use the 'wp-roles' WP user roles sub-array.
@@ -5014,7 +5020,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			}
 
-			$row_class .= " psource-chat-row-ip-" . str_replace( '.', '-', $row->ip_address );
+			if ( empty( $chat_session['access_provider'] ) ) {
+				$row_class .= " psource-chat-row-ip-" . str_replace( '.', '-', $row->ip_address );
+			}
 			//$row_class .= " psource-chat-row-ip-". base64_encode($row->ip_address);
 
 			if ( $this->get_option( 'blocked_ip_addresses_active', 'global' ) == "enabled" ) {
@@ -6355,6 +6363,23 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				die();
 			}
 			$function = sanitize_text_field( wp_unslash( $_POST['function'] ) );
+
+			// Protected rooms must use server settings, never posted moderator roles.
+			if ( isset( $_POST['chat_session'] ) && is_array( $_POST['chat_session'] ) ) {
+				$posted = $_POST['chat_session'];
+				$id = isset( $posted['id'] ) && is_string( $posted['id'] ) ? sanitize_text_field( wp_unslash( $posted['id'] ) ) : '';
+				$type = isset( $posted['session_type'] ) && is_string( $posted['session_type'] ) ? sanitize_key( $posted['session_type'] ) : 'page';
+				$key = 'chat-session-' . $id . '-' . $type;
+				$stored = defined( 'WP_CACHE' ) && WP_CACHE ? get_option( $key ) : get_transient( $key );
+				if ( is_array( $stored ) && ! empty( $stored['access_provider'] ) ) {
+					if ( ! psource_chat_session_access( $stored ) || ( isset( $_POST['chat_id'] ) && $_POST['chat_id'] !== $id ) ) {
+						wp_send_json( array( 'errorStatus' => true, 'errorText' => __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) ), 403 );
+					}
+					$_POST['chat_session'] = $stored;
+				} elseif ( ! psource_chat_session_access( $posted ) ) {
+					wp_send_json( array( 'errorStatus' => true, 'errorText' => __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) ), 403 );
+				}
+			}
 
 			// Verify nonce for write operations to prevent CSRF
 			$write_functions = array(

@@ -64,8 +64,23 @@ function psource_chat_get_last_chat_id() {
  *
  * @return    bool    $moderator     True if moderator False if not
  */
+function psource_chat_session_access( $chat_session ) {
+	return (bool) apply_filters( 'psource_chat_session_access', empty( $chat_session['access_provider'] ), $chat_session );
+}
+
 function psource_chat_is_moderator( $chat_session, $debug = false ) {
 	global $current_user, $bp;
+
+	if ( ! psource_chat_session_access( $chat_session ) ) {
+		return false;
+	}
+	$moderator = apply_filters( 'psource_chat_session_moderator', null, $chat_session );
+	if ( null !== $moderator ) {
+		return (bool) $moderator;
+	}
+	if ( ! empty( $chat_session['access_provider'] ) ) {
+		return false;
+	}
 
 	if ( $chat_session['session_type'] === "bp-group" ) {
 		if ( ( function_exists( 'groups_is_user_mod' ) )

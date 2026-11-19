@@ -327,6 +327,10 @@ class PSource_Chat_AJAX {
 		}
 
 		$action = sanitize_text_field( $_REQUEST['chat_action'] ?? '' );
+		$session = self::resolve_chat_session( sanitize_text_field( $_REQUEST['session_id'] ?? '' ) );
+		if ( ! $session || ! psource_chat_session_access( $session ) ) {
+			wp_send_json_error( __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ), 403 );
+		}
 
 		switch ( $action ) {
 			case 'get_messages':
@@ -476,6 +480,12 @@ class PSource_Chat_AJAX {
 			return false;
 		}
 
+		$key = 'chat-session-' . $session_id . '-page';
+		$stored = defined( 'WP_CACHE' ) && WP_CACHE ? get_option( $key ) : get_transient( $key );
+		if ( is_array( $stored ) && ! empty( $stored['access_provider'] ) ) {
+			return psource_chat_session_access( $stored );
+		}
+
 		if ( ! empty( self::resolve_chat_session( $session_id ) ) ) {
 			return true;
 		}
@@ -609,7 +619,18 @@ class PSource_Chat_AJAX {
 		global $psource_chat;
 
 		if ( ! empty( $psource_chat->chat_sessions ) && isset( $psource_chat->chat_sessions[ $session_id ] ) ) {
-			return $psource_chat->chat_sessions[ $session_id ];
+			$session = $psource_chat->chat_sessions[ $session_id ];
+			if ( ! empty( $session['access_provider'] ) ) {
+				$session['moderator'] = psource_chat_is_moderator( $session ) ? 'yes' : 'no';
+			}
+			return psource_chat_session_access( $session ) ? $session : false;
+		}
+
+		$key = 'chat-session-' . $session_id . '-page';
+		$session = defined( 'WP_CACHE' ) && WP_CACHE ? get_option( $key ) : get_transient( $key );
+		if ( is_array( $session ) && ! empty( $session['access_provider'] ) ) {
+			$session['moderator'] = psource_chat_is_moderator( $session ) ? 'yes' : 'no';
+			return psource_chat_session_access( $session ) ? $session : false;
 		}
 
 		if ( 'bottom_corner' === $session_id && ! empty( $psource_chat->_chat_options['site'] ) ) {

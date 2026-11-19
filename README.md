@@ -16,6 +16,9 @@ Erstelle themenspezifische Chat-Räume, aktiviere einen dauerhaft sichtbaren Cor
 
 Ob Community, Support, Social Network oder einfach ein Ort für den direkten Austausch – **Du entscheidest, wie und wo Deine Nutzer miteinander chatten.**
 
+Die ausführliche deutschsprachige Anleitung mit Screenshots findest Du unter
+[docs/README.md](docs/README.md).
+
 ## Chat, wo Du ihn brauchst
 
 PS Chat bietet verschiedene Möglichkeiten, Chats auf Deiner Website bereitzustellen:
