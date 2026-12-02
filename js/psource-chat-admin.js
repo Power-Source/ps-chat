@@ -31,30 +31,11 @@
 		
 		jQuery('select#chat_users_list_show').on('change', function(){
 			var option_selected = jQuery(this).val();
+			var show_avatar = option_selected == "avatar" || option_selected == "avatar_name";
+			var show_name = option_selected == "name" || option_selected == "avatar_name";
 
-			if (option_selected == "avatar") {
-				jQuery('tr#chat_users_list_avatar_width_tr').show();
-				jQuery('tr#chat_users_list_moderator_avatar_border_color_tr').show();
-				jQuery('tr#chat_users_list_user_avatar_border_color_tr').show();
-				jQuery('tr#chat_users_list_avatar_border_width_tr').show();
-
-				jQuery('tr#chat_users_list_name_color_tr').hide();
-				jQuery('tr#chat_users_list_moderator_color_tr').hide();
-				jQuery('tr#chat_users_list_font_family_tr').hide();
-				jQuery('tr#chat_users_list_font_size_tr').hide();
-				
-			} else if (option_selected == "name") {
-				jQuery('tr#chat_users_list_avatar_width_tr').hide();
-				jQuery('tr#chat_users_list_moderator_avatar_border_color_tr').hide();
-				jQuery('tr#chat_users_list_user_avatar_border_color_tr').hide();
-				jQuery('tr#chat_users_list_avatar_border_width_tr').hide();
-
-
-				jQuery('tr#chat_users_list_name_color_tr').show();
-				jQuery('tr#chat_users_list_moderator_color_tr').show();
-				jQuery('tr#chat_users_list_font_family_tr').show();
-				jQuery('tr#chat_users_list_font_size_tr').show();
-			} 
+			jQuery('tr#chat_users_list_avatar_width_tr, tr#chat_users_list_avatar_shape_tr, tr#chat_users_list_moderator_avatar_border_color_tr, tr#chat_users_list_user_avatar_border_color_tr, tr#chat_users_list_avatar_border_width_tr').toggle(show_avatar);
+			jQuery('tr#chat_users_list_name_color_tr, tr#chat_users_list_moderator_color_tr, tr#chat_users_list_font_family_tr, tr#chat_users_list_font_size_tr').toggle(show_name);
 		});
 
 		jQuery('select#chat_load_jscss_all').on('change', function(){

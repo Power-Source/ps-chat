@@ -4,7 +4,7 @@ Plugin Name: PS Chat
 Plugin URI: https://psource.eimen.net/wiki/ps-chat-dokumentation/
 Description: Bietet Dir einen voll ausgestatteten Chat-Bereich entweder in einem Beitrag, einer Seite, einem Widget oder in der unteren Ecke Deiner Webseite. Unterstützt PS Community Group-Chats und private Chats zwischen angemeldeten Benutzern. KEINE EXTERNEN SERVER/DIENSTE!
 Author: PSOURCE
-Version: 1.1.6
+Version: 1.1.7
 Author URI: https://psource.eimen.net/
 Text Domain: psource-chat
 Domain Path: /languages
@@ -29,11 +29,14 @@ include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-media.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-upload.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-ajax.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat.php' );
+include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-privacy.php' );
 
 
 
 // Lets get things started
 $psource_chat = new PSOURCE_Chat();
+PSource_Chat_Privacy::boot();
+register_deactivation_hook( __FILE__, array( 'PSource_Chat_Privacy', 'deactivate' ) );
 
 if ( ! defined( 'PSOURCE_CHAT_SHORTINIT' ) || ! PSOURCE_CHAT_SHORTINIT ) {
 	include_once __DIR__ . '/includes/class-psource-chat-support.php';

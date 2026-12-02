@@ -5,7 +5,7 @@ Requires at least: 5.0
 Requires CP: 2.7
 Tested up to: 7.1.0
 ClassicPress: 2.7.4
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -40,6 +40,21 @@ PS Chat ist ein leistungsfähiges, komplett selbstgehostetes Chat‑Plugin für 
 - Performance: Transienten, leichtgewichtige Polling‑Endpunkte
 
 == ChangeLog ==
+
+= 1.1.7 =
+* Fix: Schwebende Chats werden neu angeordnet und bei Platzmangel in Tabs gruppiert, sofern die Gruppierung aktiviert ist
+* Private Chats: Schnellaktion an Nachrichten startet einen Einzelchat und wird innerhalb privater Chats ausgeblendet
+* Moderation: Sitzungsdaten für Moderationsaktionen werden serverseitig geladen; Teilnehmerlisten enthalten keine IP-Adressen mehr
+* Fix: Kompakte Menüleiste und Emoji-Auswahl im Chatfenster
+* Fix: Keine Administrator-Anweisungen mehr im standardmäßigen Datenschutzhinweis für Gäste
+* Feature: Konfigurierbare Sticky-Nachricht für nicht authentifizierte Besucher mit Anmeldebutton und anpassbaren öffentlichen Anmeldefeldern
+* Feature: Teilnehmer-Avatare je Chat wahlweise rund oder eckig anzeigen
+* Fix: Eingebauter Avatar-Platzhalter wird korrekt ausgegeben, statt durch URL-Escaping leer zu bleiben
+* Datenschutz: Einstellbare Aufbewahrung öffentlicher Chatdaten, manuelle oder automatische Löschung/Anonymisierung und Vorschlag für die WordPress-Datenschutzerklärung
+* Administration: Toolbar-Funktionen je Anmeldeart (Gäste/WordPress) für Uploads, Emoji-Auswahl, Formatierung und Link-Einfügen steuerbar; Upload-Berechtigung wird serverseitig geprüft
+* UI: Einstellbare Höhe der Chat-Kopfzeile und überarbeitete Menüicons
+* Private Chats: Person-plus-Symbol in der Kopfzeile zum Einladen weiterer Teilnehmer; Admins steuern PS-Community-Freundesauswahl, Benutzersuche und Ergebnisanzeige
+* Benutzerliste: Eigenen Teilnehmer anzeigen, neues Format „Avatare und Namen“ sowie responsive, umbrechende Einträge; mobile Listen bleiben sichtbar
 
 = 1.1.6 =
 * Fix: jQuery-Migrate-Warnungen (removeAttr bei boolschen Attributen wie hidden) beim Aufheben der mobilen Chat-Gruppierung behoben

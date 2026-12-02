@@ -2,7 +2,7 @@
 
 **Deutsch** | [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/Version-1.1.6-2271b1?style=flat-square)](readme.txt)
+[![Version](https://img.shields.io/badge/Version-1.1.7-2271b1?style=flat-square)](readme.txt)
 ![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4?style=flat-square&logo=php&logoColor=white)
 ![WordPress](https://img.shields.io/badge/WordPress-bis%207.1.4-21759b?style=flat-square&logo=wordpress&logoColor=white)
 ![ClassicPress](https://img.shields.io/badge/ClassicPress-2.7.4-03768e?style=flat-square)
@@ -17,7 +17,7 @@ Erstelle themenspezifische Chat-Räume, aktiviere einen dauerhaft sichtbaren Cor
 Ob Community, Support, Social Network oder einfach ein Ort für den direkten Austausch – **Du entscheidest, wie und wo Deine Nutzer miteinander chatten.**
 
 Die ausführliche deutschsprachige Anleitung mit Screenshots findest Du unter
-[docs/README.md](docs/README.md).
+[docs/HANDBUCH.md](docs/HANDBUCH.md).
 
 ## Chat, wo Du ihn brauchst
 
@@ -27,7 +27,7 @@ PS Chat bietet verschiedene Möglichkeiten, Chats auf Deiner Website bereitzuste
 * 📄 **Seiten- und Beitrags-Chat** – themenspezifische Chat-Räume direkt in Deinen Inhalten
 * 🧩 **Chat-Widget** – Chat in jedem verfügbaren Widget-Bereich
 * 👥 **BuddyPress-Gruppenchat** – eigener Chat für einzelne Gruppen
-* 🔒 **Private Chats** – direkte Gespräche zwischen verbundenen Nutzern
+* 🔒 **Private Chats** – Direktgespräche, optional mit weiteren Teilnehmern per PS-Community-Freundesliste oder Benutzersuche
 
 Du kannst mehrere Chat-Instanzen gleichzeitig betreiben – auch auf derselben Seite.
 
@@ -45,6 +45,8 @@ sichtbar; die Chat-Aktionen stehen rechts daneben.
 Unter **Frontendchat → Position** lässt sich die mobile Gruppierung abschalten
 (`mobile_chat_grouping`: `tabs` oder `disabled`) oder der Breakpoint ändern
 (`mobile_chat_grouping_breakpoint`: 320–1024 Pixel, Standard 768).
+Bei aktivierter Gruppierung werden Chats auch oberhalb des Breakpoints zusammengefasst,
+wenn sie nebeneinander nicht in das Fenster passen.
 Die Defaults gelten auch für bestehende Installationen. Wird ein Netzwerk-Chat
 angezeigt, gelten die entsprechenden Einstellungen des Netzwerk-Chats.
 

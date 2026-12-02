@@ -252,6 +252,10 @@ class PSource_Chat_Upload {
 			wp_send_json_error( 'Datei-Uploads sind für diese Chat-Session nicht erlaubt' );
 		}
 
+		if ( ! $psource_chat->chat_session_toolbar_feature_allowed( $chat_session, 'uploads' ) ) {
+			wp_send_json_error( 'Datei-Uploads sind für diese Anmeldeart nicht erlaubt' );
+		}
+
 		if ( ! self::is_current_request_authorized_for_session( $chat_session ) ) {
 			wp_send_json_error( 'Keine Berechtigung für diese Chat-Session' );
 		}
@@ -681,7 +685,8 @@ class PSource_Chat_Upload {
 		}
 
 		$chat_session = self::get_chat_session( $file_data['session_id'] );
-		if ( ! $chat_session || ! self::is_current_request_authorized_for_session( $chat_session ) ) {
+		global $psource_chat;
+		if ( ! $chat_session || ! $psource_chat->chat_session_toolbar_feature_allowed( $chat_session, 'uploads' ) || ! self::is_current_request_authorized_for_session( $chat_session ) ) {
 			wp_die( 'Keine Berechtigung für diese Datei' );
 		}
 		
@@ -752,6 +757,63 @@ class PSource_Chat_Upload {
 	/**
 	 * Bereinigt verwaiste Upload-Dateien (ältere als 24h ohne Chat-Referenz)
 	 */
+	public static function cleanup_guest_message_files( $session_id, $messages, $blog_id, $chat_id, $session_type, $auth_hash ) {
+		global $wpdb;
+
+		if ( empty( $messages ) || ! is_array( $messages ) ) {
+			return;
+		}
+
+		$upload_ids = array();
+		foreach ( $messages as $message ) {
+			if ( preg_match_all( '/\[upload:([a-f0-9\-]{36})\]/i', $message, $matches ) ) {
+				$upload_ids = array_merge( $upload_ids, $matches[1] );
+			}
+		}
+		$upload_ids = array_unique( $upload_ids );
+		$table_name = $wpdb->prefix . 'psource_chat_files';
+		$message_table = PSOURCE_Chat::tablename( 'message' );
+
+		foreach ( $upload_ids as $upload_id ) {
+			$pattern = '%' . $wpdb->esc_like( '[upload:' . $upload_id . ']' ) . '%';
+			$other_references = $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM `{$message_table}` WHERE message LIKE %s AND NOT (blog_id = %d AND chat_id = %s AND session_type = %s AND auth_hash = %s AND user_type = 'public_user')",
+				$pattern,
+				$blog_id,
+				$chat_id,
+				$session_type,
+				$auth_hash
+			) );
+
+			if ( null === $other_references || (int) $other_references > 0 ) {
+				continue;
+			}
+
+			$file_data = self::get_file_metadata( $upload_id );
+			if ( empty( $file_data ) || (string) $file_data['session_id'] !== (string) $session_id ) {
+				continue;
+			}
+
+			$file_path = self::get_upload_dir() . '/' . $file_data['session_id'] . '/' . $file_data['stored_name'];
+			if ( file_exists( $file_path ) && ! unlink( $file_path ) ) {
+				error_log( 'PS Chat guest retention: could not delete an uploaded file.' );
+				continue;
+			}
+
+			$deleted = $wpdb->delete(
+				$table_name,
+				array(
+					'id'         => $upload_id,
+					'session_id' => $session_id,
+				),
+				array( '%s', '%s' )
+			);
+			if ( false === $deleted ) {
+				error_log( 'PS Chat guest retention: could not delete upload metadata.' );
+			}
+		}
+	}
+
 	public static function cleanup_orphaned_files() {
 		global $wpdb;
 		

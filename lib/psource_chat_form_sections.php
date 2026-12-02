@@ -330,7 +330,7 @@ function psource_chat_form_section_site_position( $form_section = 'site' ) {
 						<option value="tabs" <?php selected( $psource_chat->get_option( 'mobile_chat_grouping', $form_section ), 'tabs' ); ?>><?php _e( 'Gemeinsames Fenster mit Tabs', 'psource-chat' ); ?></option>
 						<option value="disabled" <?php selected( $psource_chat->get_option( 'mobile_chat_grouping', $form_section ), 'disabled' ); ?>><?php _e( 'Deaktiviert', 'psource-chat' ); ?></option>
 					</select>
-					<p class="description"><?php _e( 'Gruppiert alle schwebenden Chats, auch private Chats, im Frontend und Admin. Wenn ein Netzwerk-Chat angezeigt wird, gelten dessen Gruppierungseinstellungen.', 'psource-chat' ); ?></p>
+					<p class="description"><?php _e( 'Gruppiert schwebende und private Chats im Frontend und Admin unterhalb des Breakpoints oder wenn sie nebeneinander nicht in das Fenster passen. Wenn ein Netzwerk-Chat angezeigt wird, gelten dessen Gruppierungseinstellungen.', 'psource-chat' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -643,6 +643,18 @@ function psource_chat_form_section_container( $form_section = 'page' ) {
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'box_height', 'tip' ); ?></td>
 			</tr>
+			<tr>
+				<td class="chat-label-column">
+					<label for="chat_box_header_height"><?php _e( 'Höhe des Titelbereichs', 'psource-chat' ); ?></label>
+				</td>
+				<td class="chat-value-column">
+					<?php $box_header_height = trim( $psource_chat->get_option( 'box_header_height', $form_section ) ); ?>
+					<input type="text" id="chat_box_header_height" name="chat[box_header_height]" class="size"
+						value="<?php echo ( ! empty( $box_header_height ) ) ? psource_chat_check_size_qualifier( $box_header_height ) : ''; ?>"
+						placeholder="<?php echo psource_chat_get_help_item( 'box_header_height', 'placeholder' ); ?>"/>
+				</td>
+				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'box_header_height', 'tip' ); ?></td>
+			</tr>
 
 
 			<tr>
@@ -915,6 +927,7 @@ function psource_chat_form_section_messages_rows( $form_section = 'page' ) {
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'row_text_color', 'tip' ); ?></td>
 			</tr>
 			<?php $row_name_avatar = $psource_chat->get_option( 'row_name_avatar', $form_section ); ?>
+			<?php $row_avatar_has_avatar = in_array( $row_name_avatar, array( 'avatar', 'name-avatar' ), true ); ?>
 			<tr>
 				<td class="chat-label-column">
 					<label for="chat_row_name_avatar"><?php _e( "Zeige Avatar/Name", 'psource-chat' ); ?></label>
@@ -959,7 +972,7 @@ function psource_chat_form_section_messages_rows( $form_section = 'page' ) {
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'row_moderator_name_color', 'tip' ); ?></td>
 			</tr>
-			<tr id="chat_row_avatar_width_tr" <?php if ( $row_name_avatar != "avatar" ) {
+			<tr id="chat_row_avatar_width_tr" <?php if ( ! $row_avatar_has_avatar ) {
 				echo ' style="display:none" ';
 			} ?>>
 				<td class="chat-label-column"><label for="chat_row_avatar_width"><?php _e( 'Benutzer-Avatar-Breite',
@@ -1038,6 +1051,16 @@ function psource_chat_form_section_messages_rows( $form_section = 'page' ) {
 function psource_chat_form_section_messages_input( $form_section = 'page' ) {
 	global $psource_chat;
 	$input_mode = $psource_chat->get_option( 'buttonbar', $form_section );
+	$toolbar_permissions = $psource_chat->get_option( 'toolbar_permissions', $form_section );
+	if ( ! is_array( $toolbar_permissions ) ) {
+		$toolbar_permissions = array();
+	}
+	$toolbar_features = array(
+		'uploads' => __( 'Dateien hochladen', 'psource-chat' ),
+		'emojis'  => __( 'Emoji-Auswahl öffnen', 'psource-chat' ),
+		'markup'  => __( 'Text formatieren (Fett, Kursiv, Code)', 'psource-chat' ),
+		'links'   => __( 'Link einfügen', 'psource-chat' ),
+	);
 	if ( $input_mode === 'enabled' ) {
 		$input_mode = 'markup';
 	} elseif ( $input_mode === 'disabled' || empty( $input_mode ) ) {
@@ -1201,6 +1224,38 @@ function psource_chat_form_section_messages_input( $form_section = 'page' ) {
 			</td>
 			<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'buttonbar', 'tip' ); ?></td>
 		</tr>
+		<tr>
+			<td colspan="3">
+				<fieldset>
+					<legend><?php _e( 'Toolbar-Funktionen nach Anmeldeart', 'psource-chat' ); ?></legend>
+					<p class="description"><?php _e( 'Lege fest, welche Eingabeoptionen öffentliche Gäste und angemeldete WordPress-Benutzer in diesem Chat verwenden dürfen. WordPress-Benutzer werden hier gemeinsam behandelt, unabhängig von ihrer Rolle. Die Einstellung blendet die Funktionen aus; Datei-Uploads werden zusätzlich serverseitig geprüft. Manuell eingegebene Emojis oder URLs werden dadurch nicht gesperrt.', 'psource-chat' ); ?></p>
+					<table>
+						<?php foreach ( array(
+							'public_user' => __( 'Öffentliche Gäste (Name/E-Mail)', 'psource-chat' ),
+							'wordpress'   => __( 'Angemeldete WordPress-Benutzer (alle Rollen)', 'psource-chat' ),
+						) as $permission_group => $permission_label ) : ?>
+							<tr>
+								<th scope="row"><?php echo esc_html( $permission_label ); ?></th>
+								<td>
+									<input type="hidden" name="chat[toolbar_permissions][<?php echo esc_attr( $permission_group ); ?>][]" value="" />
+									<?php
+									$selected_features = isset( $toolbar_permissions[ $permission_group ] ) && is_array( $toolbar_permissions[ $permission_group ] )
+										? $toolbar_permissions[ $permission_group ]
+										: array_keys( $toolbar_features );
+									foreach ( $toolbar_features as $feature_key => $feature_label ) :
+										?>
+										<label style="display:inline-block;margin:0 12px 6px 0;">
+											<input type="checkbox" name="chat[toolbar_permissions][<?php echo esc_attr( $permission_group ); ?>][]" value="<?php echo esc_attr( $feature_key ); ?>" <?php checked( in_array( $feature_key, $selected_features, true ) ); ?> />
+											<?php echo esc_html( $feature_label ); ?>
+										</label>
+									<?php endforeach; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</table>
+				</fieldset>
+			</td>
+		</tr>
 
 		</table>
 	</fieldset>
@@ -1349,11 +1404,18 @@ function psource_chat_form_section_login_view_options( $form_section = 'page' ) 
 	$noauth_view          = $psource_chat->get_option( 'noauth_view', $form_section );
 	$noauth_login_message = $psource_chat->get_option( 'noauth_login_message', $form_section );
 	$noauth_login_prompt  = $psource_chat->get_option( 'noauth_login_prompt', $form_section );
+	$noauth_sticky_message = $psource_chat->get_option( 'noauth_sticky_message', $form_section );
+	$public_user_fields = $psource_chat->get_option( 'public_user_fields', $form_section );
+	$public_user_privacy_notice = $psource_chat->get_option( 'public_user_privacy_notice', $form_section );
+	$public_user_retention = $psource_chat->get_option( 'public_user_retention', $form_section );
+	$public_user_retention_days = $psource_chat->get_option( 'public_user_retention_days', $form_section );
+	$public_user_retention_action = $psource_chat->get_option( 'public_user_retention_action', $form_section );
 
 	$noauth_view_options = array(
-		'default'    => __( 'Standard - Chat-Nachrichten und Benutzerlisten.', 'psource-chat' ),
-		'login-only' => __( 'Anmeldeformular - Nur Chat-Anmeldeformular', 'psource-chat' ),
-		'no-login'   => __( 'Keine Anmeldung - Chat-Nachricht anzeigen, aber keine Anmeldeoption', 'psource-chat' )
+		'default'        => __( 'Standard - Chat-Nachrichten und Benutzerlisten.', 'psource-chat' ),
+		'login-only'     => __( 'Anmeldeformular - Nur Chat-Anmeldeformular', 'psource-chat' ),
+		'no-login'       => __( 'Keine Anmeldung - Chat-Nachricht anzeigen, aber keine Anmeldeoption', 'psource-chat' ),
+		'sticky-message' => __( 'Sticky-Nachricht oben, Anmeldung darunter', 'psource-chat' )
 	);
 
 	?>
@@ -1377,6 +1439,24 @@ function psource_chat_form_section_login_view_options( $form_section = 'page' ) 
 			</tr>
 			<tr>
 				<td class="chat-label-column-wide">
+					<label for="chat_public_user_fields"><?php _e( 'Felder für öffentliche Benutzer', 'psource-chat' ); ?></label><br/>
+					<select id="chat_public_user_fields" name="chat[public_user_fields]">
+						<option value="name_email" <?php selected( $public_user_fields, 'name_email' ); ?>><?php _e( 'Name und E-Mail', 'psource-chat' ); ?></option>
+						<option value="name_only" <?php selected( $public_user_fields, 'name_only' ); ?>><?php _e( 'Nur Name', 'psource-chat' ); ?></option>
+						<option value="email_only" <?php selected( $public_user_fields, 'email_only' ); ?>><?php _e( 'Nur E-Mail', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'public_user_fields', 'tip' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
+					<label for="chat_noauth_sticky_message"><?php _e( 'Sticky-Nachricht oben im Chat', 'psource-chat' ); ?></label><br/>
+					<textarea name="chat[noauth_sticky_message]" id="chat_noauth_sticky_message" rows="3" style="width: 100%"><?php echo esc_textarea( $noauth_sticky_message ); ?></textarea>
+				</td>
+				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'noauth_sticky_message', 'tip' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
 					<label for="chat_noauth_login_prompt"><?php _e( 'Im Hauptchatbereich angezeigte Nachricht zur Aufforderung zur Benutzeranmeldung',
 							'psource-chat' ); ?></label><br/>
 					<input name="chat[noauth_login_prompt]" id="chat_noauth_login_prompt" style="width: 100%"
@@ -1395,6 +1475,43 @@ function psource_chat_form_section_login_view_options( $form_section = 'page' ) 
 					<p class="info"><?php echo htmlentities( 'Zulässiges HTML <br />, <strong>, <em>, <i>, <b>' ); ?></p>
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'noauth_login_message', 'tip' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
+					<label for="chat_public_user_privacy_notice"><?php _e( 'Datenschutzhinweis für öffentliche Benutzer', 'psource-chat' ); ?></label><br/>
+					<textarea name="chat[public_user_privacy_notice]" id="chat_public_user_privacy_notice" rows="4" style="width: 100%"><?php echo esc_textarea( $public_user_privacy_notice ); ?></textarea>
+					<p class="info"><?php _e( 'Dieser Text wird Gästen vor der Anmeldung angezeigt. Leer lassen, um keinen Hinweis anzuzeigen. Bitte den Text an die tatsächliche Verarbeitung anpassen und rechtlich prüfen lassen.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'public_user_privacy_notice', 'tip' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
+					<label for="chat_public_user_retention"><?php _e( 'Öffentliche Chatdaten automatisch löschen', 'psource-chat' ); ?></label><br/>
+					<select id="chat_public_user_retention" name="chat[public_user_retention]">
+						<option value="manual" <?php selected( $public_user_retention, 'manual' ); ?>><?php _e( 'Nein, nur manuell löschen (Standard)', 'psource-chat' ); ?></option>
+						<option value="logout" <?php selected( $public_user_retention, 'logout' ); ?>><?php _e( 'Bei ausdrücklicher Abmeldung', 'psource-chat' ); ?></option>
+						<option value="inactivity" <?php selected( $public_user_retention, 'inactivity' ); ?>><?php _e( 'Nach einer Inaktivitätsfrist', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'public_user_retention', 'tip' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
+					<label for="chat_public_user_retention_days"><?php _e( 'Inaktivitätsfrist in Tagen', 'psource-chat' ); ?></label><br/>
+					<input type="number" id="chat_public_user_retention_days" name="chat[public_user_retention_days]" min="1" max="3650" value="<?php echo esc_attr( $public_user_retention_days ); ?>"/>
+					<p class="info"><?php _e( 'Die Frist wird ab der letzten Chatnachricht berechnet. Das bloße Schließen des Browserfensters kann nicht zuverlässig als Abmeldung erkannt werden.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column-wide">
+					<label for="chat_public_user_retention_action"><?php _e( 'Bei Ablauf der Frist', 'psource-chat' ); ?></label><br/>
+					<select id="chat_public_user_retention_action" name="chat[public_user_retention_action]">
+						<option value="delete" <?php selected( $public_user_retention_action, 'delete' ); ?>><?php _e( 'Nachrichten und zugehörige Gästedaten löschen', 'psource-chat' ); ?></option>
+						<option value="anonymize" <?php selected( $public_user_retention_action, 'anonymize' ); ?>><?php _e( 'Nachrichten behalten, Gästedaten anonymisieren', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"></td>
 			</tr>
 
 		</table>
@@ -2014,14 +2131,14 @@ function psource_chat_form_section_bottom_corner( $form_section = 'site' ) {
 	<fieldset>
 		<legend><?php _e( 'Privater Chat', 'psource-chat' ); ?></legend>
 
-		<p class="info"><?php _e( 'Die privaten Chats funktionieren ähnlich wie die Chat-Sitzung in der unteren Ecke. Ein privater Chat ist eine Eins-zu-Eins-Chat-Sitzung zwischen zwei Benutzern. Mit den folgenden Einstellungen können Sie die Optionen für Private und deren Auswirkungen auf Benutzer steuern.', 'psource-chat' ); ?></p>
+		<p class="info"><?php _e( 'Private Chats starten zwischen zwei Benutzern. Wenn Einladungen aktiviert sind, können angemeldete Teilnehmer weitere Personen in denselben Chat einladen.', 'psource-chat' ); ?></p>
 		<table border="0" cellpadding="4" cellspacing="0">
 			<tr>
 				<td class="chat-label-column">
 					<label for="chat_private_reopen_after_exit"><?php _e( 'Privates Chat-Popup nach dem Vorhandensein wieder öffnen lassen?',
 							'psource-chat' ); ?></label></td>
 				<td class="chat-value-column">
-					<select id="chat_site_poll_max_min" name="chat[private_reopen_after_exit]">
+					<select id="chat_private_reopen_after_exit" name="chat[private_reopen_after_exit]">
 						<option value="enabled" <?php
 						print ( $psource_chat->get_option( 'private_reopen_after_exit', $form_section ) == 'enabled' ) ? 'selected="selected"' : '';
 						?>><?php _e( 'Aktiviert', 'psource-chat' ); ?></option>
@@ -2032,6 +2149,46 @@ function psource_chat_form_section_bottom_corner( $form_section = 'site' ) {
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'private_reopen_after_exit', 'tip' ); ?></td>
 			</tr>
+			<?php if ( $form_section === 'site' ) : ?>
+			<tr>
+				<td class="chat-label-column">
+					<label for="chat_private_invites_enabled"><?php _e( 'Weitere Personen in private Chats einladen', 'psource-chat' ); ?></label>
+				</td>
+				<td class="chat-value-column">
+					<select id="chat_private_invites_enabled" name="chat[private_invites_enabled]">
+						<option value="disabled" <?php selected( $psource_chat->get_option( 'private_invites_enabled', $form_section ), 'disabled' ); ?>><?php _e( 'Deaktiviert', 'psource-chat' ); ?></option>
+						<option value="enabled" <?php selected( $psource_chat->get_option( 'private_invites_enabled', $form_section ), 'enabled' ); ?>><?php _e( 'Aktiviert', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"><?php _e( 'Gilt für angemeldete WordPress-Benutzer. Eingeladene können nach Annahme auch bisherige Nachrichten lesen.', 'psource-chat' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column">
+					<label for="chat_private_invite_source"><?php _e( 'Einladbare Personen', 'psource-chat' ); ?></label>
+				</td>
+				<td class="chat-value-column">
+					<select id="chat_private_invite_source" name="chat[private_invite_source]">
+						<option value="friends" <?php selected( $psource_chat->get_option( 'private_invite_source', $form_section ), 'friends' ); ?>><?php _e( 'PS-Community-Freunde', 'psource-chat' ); ?></option>
+						<option value="users" <?php selected( $psource_chat->get_option( 'private_invite_source', $form_section ), 'users' ); ?>><?php _e( 'Benutzersuche', 'psource-chat' ); ?></option>
+						<option value="both" <?php selected( $psource_chat->get_option( 'private_invite_source', $form_section ), 'both' ); ?>><?php _e( 'Freunde und Benutzersuche', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"><?php _e( 'Freundeslisten verwenden die Freundschaften von PS Community.', 'psource-chat' ); ?></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column">
+					<label for="chat_private_invite_display"><?php _e( 'Suchergebnisse anzeigen als', 'psource-chat' ); ?></label>
+				</td>
+				<td class="chat-value-column">
+					<select id="chat_private_invite_display" name="chat[private_invite_display]">
+						<option value="display_name" <?php selected( $psource_chat->get_option( 'private_invite_display', $form_section ), 'display_name' ); ?>><?php _e( 'Anzeigename', 'psource-chat' ); ?></option>
+						<option value="username" <?php selected( $psource_chat->get_option( 'private_invite_display', $form_section ), 'username' ); ?>><?php _e( 'Benutzername', 'psource-chat' ); ?></option>
+						<option value="both" <?php selected( $psource_chat->get_option( 'private_invite_display', $form_section ), 'both' ); ?>><?php _e( 'Anzeigename und Benutzername', 'psource-chat' ); ?></option>
+					</select>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
+			<?php endif; ?>
 
 		</table>
 	</fieldset>
@@ -2102,9 +2259,9 @@ function psource_chat_users_list( $form_section = 'page' ) {
 	?>
 	<fieldset>
 	<legend><?php _e( 'Liste der Chat-Benutzer anzeigen', 'psource-chat' ); ?></legend>
-	<p class="info"><?php _e( "Mit dieser Option kannst Du eine Liste der Benutzer anzeigen, die an der Chat-Sitzung teilnehmen. Du kannst die Benutzerliste auf beiden Seiten des Chat-Fensters positionieren. Du kannst auch den Benutzer-Avatar oder -Namen anzeigen.", 'psource-chat' ); ?></p>
+	<p class="info"><?php _e( "Mit dieser Option kannst Du eine Liste der Benutzer anzeigen, die an der Chat-Sitzung teilnehmen. Du kannst die Benutzerliste links, rechts, oberhalb oder unterhalb des Chat-Fensters positionieren und Avatare, Namen oder beides anzeigen.", 'psource-chat' ); ?></p>
 
-	<p class="info"><?php _e( "Für Positionen von links nach rechts funktioniert die Avatar-Option am besten. Für Positionen über oder unter funktioniert das Namensformat am besten.", 'psource-chat' ); ?></p>
+	<p class="info"><?php _e( "Bei schmalen Bereichen werden die Einträge automatisch umgebrochen. Für links oder rechts eignen sich Avatare oder Avatare und Namen; oberhalb oder unterhalb funktionieren Namen oder Avatare und Namen.", 'psource-chat' ); ?></p>
 
 	<table border="0" cellpadding="4" cellspacing="0">
 	<tr>
@@ -2229,6 +2386,8 @@ function psource_chat_users_list( $form_section = 'page' ) {
 
 	<tr id="chat_users_list_show_tr">
 		<?php $users_list_show = $psource_chat->get_option( 'users_list_show', $form_section ); ?>
+		<?php $users_list_show_has_avatar = in_array( $users_list_show, array( 'avatar', 'avatar_name' ), true ); ?>
+		<?php $users_list_show_has_name = in_array( $users_list_show, array( 'name', 'avatar_name' ), true ); ?>
 
 		<td class="chat-label-column">
 			<label for="chat_users_list_show"><?php _e( "Benutzerliste anzeigen", 'psource-chat' ); ?></label>
@@ -2237,13 +2396,15 @@ function psource_chat_users_list( $form_section = 'page' ) {
 			<select id="chat_users_list_show" name="chat[users_list_show]">
 				<option value="avatar" <?php print ( $users_list_show == 'avatar' ) ? 'selected="selected"' : ''; ?>><?php
 					_e( "Avatare", 'psource-chat' ); ?></option>
+				<option value="avatar_name" <?php print ( $users_list_show == 'avatar_name' ) ? 'selected="selected"' : ''; ?>><?php
+					_e( "Avatare und Namen", 'psource-chat' ); ?></option>
 				<option value="name" <?php print ( $users_list_show == 'name' ) ? 'selected="selected"' : ''; ?>><?php
 					_e( "Namen", 'psource-chat' ); ?></option>
 			</select>
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_show', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_avatar_width_tr" <?php if ( $users_list_show != "avatar" ) {
+	<tr id="chat_users_list_avatar_width_tr" <?php if ( ! $users_list_show_has_avatar ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">
@@ -2256,7 +2417,21 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_avatar_width', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_avatar_border_width_tr" <?php if ( $users_list_show != "avatar" ) {
+	<tr id="chat_users_list_avatar_shape_tr" <?php if ( ! $users_list_show_has_avatar ) {
+		echo ' style="display:none" ';
+	} ?>>
+		<td class="chat-label-column">
+			<label for="chat_users_list_avatar_shape"><?php _e( 'Avatarform', 'psource-chat' ); ?></label>
+		</td>
+		<td class="chat-value-column">
+			<select id="chat_users_list_avatar_shape" name="chat[users_list_avatar_shape]">
+				<option value="circle" <?php selected( $psource_chat->get_option( 'users_list_avatar_shape', $form_section ), 'circle' ); ?>><?php _e( 'Rund', 'psource-chat' ); ?></option>
+				<option value="square" <?php selected( $psource_chat->get_option( 'users_list_avatar_shape', $form_section ), 'square' ); ?>><?php _e( 'Eckig', 'psource-chat' ); ?></option>
+			</select>
+		</td>
+		<td class="chat-help-column"><?php _e( 'Form der Teilnehmer-Avatare in dieser Chat-Benutzerliste.', 'psource-chat' ); ?></td>
+	</tr>
+	<tr id="chat_users_list_avatar_border_width_tr" <?php if ( ! $users_list_show_has_avatar ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">
@@ -2269,7 +2444,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_avatar_border_width', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_moderator_avatar_border_color_tr"  <?php if ( $users_list_show != "avatar" ) {
+	<tr id="chat_users_list_moderator_avatar_border_color_tr"  <?php if ( ! $users_list_show_has_avatar ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column"><label for="chat_users_list_moderator_avatar_border_color"><?php
@@ -2281,7 +2456,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_moderator_avatar_border_color', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_user_avatar_border_color_tr"  <?php if ( $users_list_show != "avatar" ) {
+	<tr id="chat_users_list_user_avatar_border_color_tr"  <?php if ( ! $users_list_show_has_avatar ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column"><label for="chat_users_list_user_avatar_border_color"><?php
@@ -2294,8 +2469,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_user_avatar_border_color', 'tip' ); ?></td>
 	</tr>
 
-
-	<tr id="chat_users_list_moderator_color_tr"  <?php if ( $users_list_show != "name" ) {
+	<tr id="chat_users_list_moderator_color_tr"  <?php if ( ! $users_list_show_has_name ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">
@@ -2308,7 +2482,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_moderator_color', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_name_color_tr"  <?php if ( $users_list_show != "name" ) {
+	<tr id="chat_users_list_name_color_tr"  <?php if ( ! $users_list_show_has_name ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">
@@ -2321,7 +2495,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_name_color', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_font_family_tr"  <?php if ( $users_list_show != "name" ) {
+	<tr id="chat_users_list_font_family_tr"  <?php if ( ! $users_list_show_has_name ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">
@@ -2337,7 +2511,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_font_family', 'tip' ); ?></td>
 	</tr>
-	<tr id="chat_users_list_font_size_tr" <?php if ( $users_list_show != "name" ) {
+	<tr id="chat_users_list_font_size_tr" <?php if ( ! $users_list_show_has_name ) {
 		echo ' style="display:none" ';
 	} ?>>
 		<td class="chat-label-column">

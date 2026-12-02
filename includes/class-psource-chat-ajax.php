@@ -436,7 +436,7 @@ class PSource_Chat_AJAX {
 	private static function get_users_optimized( $session_id ) {
 		global $psource_chat;
 
-		$cache_key = 'chat_users_' . md5( $session_id );
+		$cache_key = 'chat_users_v2_' . md5( $session_id );
 		$cached    = self::get_cached( $cache_key );
 		if ( null !== $cached ) {
 			return $cached;

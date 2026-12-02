@@ -439,14 +439,6 @@ div.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource
     background-color: green;
 }
 
-div.psource-chat-box-private div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-user-invite {
-    display: none;
-}
-
-div.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-admin-actions-item a.psource-chat-user-invite span.action {
-    background-color: transparent;
-}
-
 div.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row.psource-chat-row-deleted ul.psource-chat-row-footer li.psource-chat-admin-actions-item a.psource-chat-admin-actions-item-delete span.action {
     background-color: red;
 }
@@ -641,6 +633,34 @@ div.psource-chat-box-bp-group div.psource-chat-module-header ul.psource-chat-act
     margin: 0px;
     padding: 0 2px 0 0;
     overflow: hidden;
+}
+
+.psource-chat-box .psource-chat-module-sticky-message {
+    flex: 0 0 auto;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 6px 8px;
+    padding: 8px 10px;
+    border-left: 3px solid #2271b1;
+    border-radius: 3px;
+    background: #f0f6fc;
+    color: #1d2327;
+}
+
+.psource-chat-box .psource-chat-module-login-prompt .psource-chat-login-open {
+    display: block;
+    margin-top: 8px;
+}
+
+.psource-chat-box .psource-chat-privacy-notice {
+    margin: 8px 0;
+    font-size: 0.9em;
+}
+
+.psource-chat-send-input-emoticons.psource-chat-auth-disabled,
+.psource-chat-emoji-picker.psource-chat-auth-disabled {
+    display: none !important;
 }
 
 .psource-chat-box-site-closed {
@@ -1071,15 +1091,16 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
     text-align: center;
     margin: 1px;
     padding: 0 !important;
-    border-radius: 3px;
-    transition: all 0.3s ease;
+    border-radius: 4px;
+    color: #596579;
+    transition: background-color 0.15s ease, color 0.15s ease;
     vertical-align: top;
     font-size: 12px !important;
 }
 
 .psource-chat-box .psource-chat-module-header ul.psource-chat-actions-menu li.psource-chat-action-item a:hover {
-    background-color: rgba(0, 0, 0, 0.1) !important;
-    transform: scale(1.05);
+    background-color: rgba(89, 101, 121, 0.12) !important;
+    color: #25364a;
     text-decoration: none !important;
 }
 
@@ -1090,83 +1111,159 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
     width: 12px;
     height: 12px;
     position: relative;
-    color: #666;
-    transition: all 0.3s ease;
+    color: currentColor;
+    vertical-align: middle;
 }
 
 /* Pop-out Icon (neues Fenster) */
 .psource-chat-icon-popout::before {
     content: '';
     position: absolute;
-    top: 1px;
     left: 1px;
-    width: 6px;
-    height: 6px;
-    border: 1px solid currentColor;
-    border-radius: 1px;
+    bottom: 1px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
 }
 
 .psource-chat-icon-popout::after {
-    content: '';
+    content: '\2197';
     position: absolute;
-    top: 0;
-    right: 0;
-    width: 4px;
-    height: 4px;
-    border: 1px solid currentColor;
-    border-left: none;
-    border-bottom: none;
-    border-radius: 0 1px 0 0;
+    top: -3px;
+    right: -1px;
+    font: 700 12px/12px Arial, sans-serif;
 }
 
 /* Pop-in Icon (zurück zum Original) */
 .psource-chat-icon-popin::before {
-    content: '';
+    content: '\2199';
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 8px;
-    height: 8px;
-    border: 1px solid currentColor;
-    border-radius: 1px;
+    top: -3px;
+    left: -1px;
+    z-index: 1;
+    font: 700 12px/12px Arial, sans-serif;
 }
 
 .psource-chat-icon-popin::after {
     content: '';
     position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 0;
-    height: 0;
-    border-left: 2px solid transparent;
-    border-right: 2px solid transparent;
-    border-top: 3px solid currentColor;
+    right: 1px;
+    bottom: 1px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
 }
 
 /* Hover-Effekte für Pop-out/Pop-in */
 .psource-chat-action-pop-out:hover .psource-chat-icon-popout,
 .psource-chat-action-pop-out:hover .psource-chat-icon-popin {
-    color: #0073aa;
+    color: #1769aa;
+}
+
+.psource-chat-box .psource-chat-module-header li.psource-chat-private-invite {
+    position: relative;
+    overflow: visible;
+}
+
+.psource-chat-box .psource-chat-private-invite-toggle svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin: 1px auto;
+}
+
+.psource-chat-box .psource-chat-private-invite-panel[hidden] {
+    display: none !important;
+}
+
+.psource-chat-box .psource-chat-private-invite-panel {
+    position: absolute;
+    z-index: 100001;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 260px;
+    max-width: calc(100vw - 24px);
+    padding: 10px;
+    border: 1px solid #c3c4c7;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    color: #1d2327;
+    line-height: 1.4;
+    box-sizing: border-box;
+    overflow-y: auto;
+}
+
+.psource-chat-box .psource-chat-private-invite-panel label {
+    display: block;
+    margin: 4px 0;
+    font-weight: 600;
+}
+
+.psource-chat-box .psource-chat-private-invite-friends,
+.psource-chat-box .psource-chat-private-invite-search {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 34px;
+    margin: 0 0 8px;
+    padding: 5px 8px;
+}
+
+.psource-chat-box .psource-chat-private-invite-friend-send {
+    margin: 0 0 8px;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+
+.psource-chat-box .psource-chat-private-invite-results {
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.psource-chat-box .psource-chat-private-invite-user {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.psource-chat-box .psource-chat-private-invite-user:hover,
+.psource-chat-box .psource-chat-private-invite-user:focus {
+    background: #f0f6fc;
+}
+
+.psource-chat-box .psource-chat-private-invite-user:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.psource-chat-box .psource-chat-private-invite-status,
+.psource-chat-box .psource-chat-private-invite-friends-status {
+    margin: 6px 0 0;
+    font-size: 12px;
 }
 
 /* Minimize/Maximize Icons - kompakter für Header */
 .psource-chat-icon-minimize,
 .psource-chat-icon-maximize {
     display: inline-block;
-    width: 14px;
-    height: 14px;
+    width: 12px;
+    height: 12px;
     position: relative;
-    border-radius: 2px;
-    transition: all 0.3s ease;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    background: transparent;
+    color: currentColor;
     cursor: pointer;
     vertical-align: top;
     margin: 0;
-}
-
-/* Minimize Icon (Minus/Remove) */
-.psource-chat-icon-minimize {
-    background-color: #dc3545;
-    border: 1px solid #c82333;
 }
 
 .psource-chat-icon-minimize::before {
@@ -1176,15 +1273,9 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
     left: 50%;
     transform: translate(-50%, -50%);
     width: 8px;
-    height: 2px;
-    background-color: white;
+    height: 1.5px;
+    background-color: currentColor;
     border-radius: 1px;
-}
-
-/* Maximize Icon (Plus/Add) */
-.psource-chat-icon-maximize {
-    background-color: #28a745;
-    border: 1px solid #1e7e34;
 }
 
 .psource-chat-icon-maximize::before {
@@ -1194,8 +1285,8 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
     left: 50%;
     transform: translate(-50%, -50%);
     width: 8px;
-    height: 2px;
-    background-color: white;
+    height: 1.5px;
+    background-color: currentColor;
     border-radius: 1px;
 }
 
@@ -1205,75 +1296,39 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 2px;
+    width: 1.5px;
     height: 8px;
-    background-color: white;
+    background-color: currentColor;
     border-radius: 1px;
 }
 
 /* Hover-Effekte für Minimize/Maximize */
 .psource-chat-min-max:hover .psource-chat-icon-minimize {
-    background-color: #c82333;
-    transform: scale(1.05);
+    color: #1769aa;
 }
 
 .psource-chat-min-max:hover .psource-chat-icon-maximize {
-    background-color: #1e7e34;
-    transform: scale(1.05);
+    color: #1769aa;
 }
 
 /* Settings Icon (Zahnrad) */
 .psource-chat-icon-settings {
     display: inline-block;
-    width: 14px;
-    height: 14px;
-    position: relative;
-    color: #666;
-    transition: all 0.3s ease;
+    width: 16px;
+    height: 16px;
+    color: currentColor;
+    font: 16px/16px Arial, sans-serif;
+    text-align: center;
 }
 
 .psource-chat-icon-settings::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 12px;
-    height: 12px;
-    border: 2px solid currentColor;
-    border-radius: 50%;
-    background: transparent;
-}
-
-.psource-chat-icon-settings::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 4px;
-    height: 4px;
-    background: currentColor;
-    border-radius: 50%;
-}
-
-/* Zahnrad-Zähne als Box-Shadow */
-.psource-chat-icon-settings {
-    box-shadow: 
-        0 -7px 0 -5px currentColor,
-        0 7px 0 -5px currentColor,
-        -7px 0 0 -5px currentColor,
-        7px 0 0 -5px currentColor,
-        -5px -5px 0 -5px currentColor,
-        5px -5px 0 -5px currentColor,
-        -5px 5px 0 -5px currentColor,
-        5px 5px 0 -5px currentColor;
+    content: '\2699\FE0E';
+    display: block;
 }
 
 /* Hover-Effekt für Settings Icon */
 .psource-chat-actions-settings-button:hover .psource-chat-icon-settings {
-    color: #0073aa;
-    transform: rotate(45deg);
+    color: #1769aa;
 }
 
 /* Settings Button anpassen */
@@ -1291,7 +1346,8 @@ div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu
 }
 
 .psource-chat-box ul.psource-chat-actions-menu li.psource-chat-actions-settings a.psource-chat-actions-settings-button:hover {
-    background-color: rgba(0, 0, 0, 0.1) !important;
+    background-color: rgba(89, 101, 121, 0.12) !important;
+    color: #25364a;
 }
 
 /* Spezifische Menu-Item Verbesserungen */
@@ -2832,4 +2888,131 @@ div.psource-chat-box a.psource-chat-user-avatar:hover img.avatar {
     min-height: 44px !important;
     box-sizing: border-box;
 }
+
+div.psource-chat-box div.psource-chat-module-users-list {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 3px;
+    float: none;
+    list-style: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-above ul.psource-chat-moderators,
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-below ul.psource-chat-moderators {
+    float: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-above ul.psource-chat-users,
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-below ul.psource-chat-users {
+    float: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-above ul.psource-chat-users li,
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-style-split.psource-chat-users-list-position-below ul.psource-chat-users li {
+    float: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: flex-start;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    float: none;
+    list-style: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-show-name ul li.psource-chat-user:after {
+    content: none;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user a {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user.psource-chat-user-name a {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    line-height: 1.25;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user.psource-chat-user-avatar-fallback a {
+    display: inline-flex !important;
+    align-items: center;
+    width: auto !important;
+    height: auto !important;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    line-height: 1.25;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user.psource-chat-user-avatar-only a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user.psource-chat-user-avatar-name a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    height: auto;
+    text-align: center;
+    line-height: 1.2;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list .psource-chat-user-avatar-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list .psource-chat-user-name-label {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list ul li.psource-chat-user img {
+    display: block;
+    flex: 0 0 auto;
+    max-width: 100%;
+    object-fit: cover;
+    box-sizing: border-box;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-avatar-shape-square ul li.psource-chat-user img.avatar {
+    border-radius: 0;
+}
+
+div.psource-chat-box div.psource-chat-module-users-list.psource-chat-users-list-avatar-shape-circle ul li.psource-chat-user img.avatar {
+    border-radius: 50%;
 }

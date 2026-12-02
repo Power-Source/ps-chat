@@ -686,12 +686,14 @@ div.psource-chat-box div.psource-chat-module-header div.psource-chat-module-head
   font-weight: 600;
   color: var(--psource-color-text-primary);
   margin: 0;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 div.psource-chat-box div.psource-chat-module-header .psource-chat-title-text {
   display: inline-block;
-  max-width: 12ch;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -777,11 +779,6 @@ div.psource-chat-box div.psource-chat-module-messages-list::-webkit-scrollbar-th
   div.psource-chat-box div.psource-chat-module-messages-list div.psource-chat-row a.psource-chat-user-avatar {
     width: 32px;
     height: 32px;
-  }
-
-  /* Hide Users List on Mobile */
-  div.psource-chat-box div.psource-chat-users-list {
-    display: none !important;
   }
 
   /* Buttons Full Width on Small Screens */

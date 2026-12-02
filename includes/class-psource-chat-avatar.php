@@ -103,7 +103,7 @@ class PSource_Chat_Avatar {
 			
 			$avatar_html = sprintf(
 				'<img src="%s" alt="%s" class="%s" width="%d" height="%d" style="width: %dpx !important; height: %dpx !important;" />',
-				esc_url( $avatar_url ),
+				self::escape_avatar_url( $avatar_url ),
 				$alt_text,
 				esc_attr( implode( ' ', $classes ) ),
 				$size,
@@ -178,12 +178,12 @@ class PSource_Chat_Avatar {
 	 * @return bool
 	 */
 	private static function is_avatar_url_usable( $avatar_url ) {
-		if ( empty( $avatar_url ) ) {
+		if ( ! is_string( $avatar_url ) || $avatar_url === '' ) {
 			return false;
 		}
 
 		if ( strpos( $avatar_url, 'data:image/' ) === 0 ) {
-			return true;
+			return self::is_safe_data_avatar_url( $avatar_url );
 		}
 
 		$avatar_path = wp_parse_url( $avatar_url, PHP_URL_PATH );
@@ -221,6 +221,42 @@ class PSource_Chat_Avatar {
 		}
 
 		return self::get_placeholder_avatar( $size, false );
+	}
+
+	/**
+	 * Escape a URL returned by the avatar resolver, preserving permitted image data URIs.
+	 *
+	 * @param string $avatar_url Resolved avatar URL.
+	 * @return string
+	 */
+	public static function escape_avatar_url( $avatar_url ) {
+		if ( ! is_string( $avatar_url ) || $avatar_url === '' ) {
+			return '';
+		}
+
+		if ( self::is_safe_data_avatar_url( $avatar_url ) ) {
+			return esc_attr( $avatar_url );
+		}
+
+		if ( strpos( $avatar_url, 'data:image/' ) === 0 ) {
+			return '';
+		}
+
+		return esc_url( $avatar_url );
+	}
+
+	/**
+	 * Allow only the built-in SVG placeholder or base64-encoded raster image data.
+	 *
+	 * @param string $avatar_url Avatar URL.
+	 * @return bool
+	 */
+	private static function is_safe_data_avatar_url( $avatar_url ) {
+		if ( $avatar_url === self::$default_placeholder ) {
+			return true;
+		}
+
+		return (bool) preg_match( '/^data:image\/(?:png|gif|jpe?g|webp);base64,[A-Za-z0-9+\/]+={0,2}$/i', $avatar_url );
 	}
 
 	/**
@@ -322,7 +358,7 @@ class PSource_Chat_Avatar {
 		if ( $html_output ) {
 			return sprintf(
 				'<img src="%s" alt="%s" class="avatar avatar-%d photo avatar-placeholder" width="%d" height="%d" style="width: %dpx !important; height: %dpx !important;" />',
-				esc_url( self::$default_placeholder ),
+				self::escape_avatar_url( self::$default_placeholder ),
 				esc_attr__( 'Default Avatar', 'psource-chat' ),
 				$size,
 				$size,

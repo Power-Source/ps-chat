@@ -447,20 +447,20 @@
 						jQuery('tr#chat_row_avatar_width_tr').hide();
 						jQuery('tr#chat_row_name_color_tr').show();
 						jQuery('tr#chat_row_moderator_name_color_tr').show();
+					} else if (psource_chat_current_options[attr] == "name-avatar") {
+						jQuery('tr#chat_row_avatar_width_tr').show();
+						jQuery('tr#chat_row_name_color_tr').show();
+						jQuery('tr#chat_row_moderator_name_color_tr').show();
+					} else if (psource_chat_current_options[attr] == "disabled") {
+						jQuery('tr#chat_row_avatar_width_tr').hide();
+						jQuery('tr#chat_row_name_color_tr').hide();
+						jQuery('tr#chat_row_moderator_name_color_tr').hide();
 					}
 				} else if (attr == "users_list_show") {
-					if (psource_chat_current_options[attr] == "avatar") {
-						jQuery('tr#chat_users_list_avatar_width_tr').show();
-						jQuery('tr#chat_users_list_name_color_tr').hide();
-						jQuery('tr#chat_users_list_font_family_tr').hide();
-						jQuery('tr#chat_users_list_font_size_tr').hide();
-
-					} else if (psource_chat_current_options[attr] == "name") {
-						jQuery('tr#chat_users_list_avatar_width_tr').hide();
-						jQuery('tr#chat_users_list_name_color_tr').show();
-						jQuery('tr#chat_users_list_font_family_tr').show();
-						jQuery('tr#chat_users_list_font_size_tr').show();
-					}
+					var show_avatar = psource_chat_current_options[attr] == "avatar" || psource_chat_current_options[attr] == "avatar_name";
+					var show_name = psource_chat_current_options[attr] == "name" || psource_chat_current_options[attr] == "avatar_name";
+					jQuery('tr#chat_users_list_avatar_width_tr, tr#chat_users_list_avatar_shape_tr, tr#chat_users_list_moderator_avatar_border_color_tr, tr#chat_users_list_user_avatar_border_color_tr, tr#chat_users_list_avatar_border_width_tr').toggle(show_avatar);
+					jQuery('tr#chat_users_list_name_color_tr, tr#chat_users_list_moderator_color_tr, tr#chat_users_list_font_family_tr, tr#chat_users_list_font_size_tr').toggle(show_name);
 				} else if (attr == "log_display") {
 					jQuery("#chat_" + attr).val(psource_chat_current_options[attr]);
 				}

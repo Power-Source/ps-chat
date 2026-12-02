@@ -194,6 +194,12 @@ function psource_chat_get_help_item( $key, $type = 'full', $form_section = "page
 		'placeholder' => __( 'Höhe der Chatbox', 'psource-chat' )
 	);
 
+	$psource_chat_help_items['box_header_height'] = array(
+		'full'        => __( 'Höhe der Chat-Kopfzeile, in der der Titel und die Menüicons stehen. Leer lassen, um die Standardhöhe zu verwenden.', 'psource-chat' ),
+		'tip'         => '',
+		'placeholder' => __( 'z. B. 32px', 'psource-chat' )
+	);
+
 	$psource_chat_help_items['box_font_family'] = array(
 		'full' => __( "Schriftfamilie für die Nachrichteneingabe. Wähle Erben, um die Standardschriftart Deines Themes zu verwenden", 'psource-chat' ),
 	);
@@ -548,15 +554,31 @@ function psource_chat_get_help_item( $key, $type = 'full', $form_section = "page
 	);
 
 	$psource_chat_help_items['noauth_view'] = array(
-		'full' => __( 'Steuert, was der Benutzer sehen darf, wenn er sich nicht im Chat angemeldet hat.', 'psource-chat' ),
+		'full' => __( 'Steuert, was nicht authentifizierte Benutzer sehen. Die Sticky-Ansicht zeigt den Hinweis oben und die Anmeldung darunter.', 'psource-chat' ),
+	);
+
+	$psource_chat_help_items['noauth_sticky_message'] = array(
+		'full' => __( 'Dieser Hinweis bleibt in der Sticky-Ansicht oberhalb der Anmeldeaufforderung sichtbar.', 'psource-chat' ),
+	);
+
+	$psource_chat_help_items['public_user_fields'] = array(
+		'full' => __( 'Legt fest, ob öffentliche Benutzer einen Namen, eine E-Mail-Adresse oder beides für die Anmeldung angeben müssen.', 'psource-chat' ),
 	);
 
 	$psource_chat_help_items['noauth_login_prompt'] = array(
-		'full' => __( 'Dies ist die Eingabeaufforderung, die dem Benutzer mitteilt, dass er sich anmelden muss, bevor er Chat-Nachrichten veröffentlicht.', 'psource-chat' ),
+		'full' => __( 'Diese Aufforderung erscheint unter dem Sticky-Hinweis. Der Anmelden-Button öffnet anschließend das Anmeldeformular.', 'psource-chat' ),
 	);
 
 	$psource_chat_help_items['noauth_login_message'] = array(
 		'full' => __( 'Die Anmeldemeldung wird über dem Anmeldeformular angezeigt. ', 'psource-chat' ),
+	);
+
+	$psource_chat_help_items['public_user_privacy_notice'] = array(
+		'full' => __( 'Der Hinweis wird vor der Anmeldung angezeigt und als bearbeitbarer Vorschlag für die WordPress-Datenschutzerklärung eingebunden.', 'psource-chat' ),
+	);
+
+	$psource_chat_help_items['public_user_retention'] = array(
+		'full' => __( 'Wähle manuelle Löschung, Löschung bei ausdrücklicher Abmeldung oder eine automatische Löschung nach der Inaktivitätsfrist.', 'psource-chat' ),
 	);
 
 	$psource_chat_help_items['moderator_roles'] = array(

@@ -114,6 +114,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         psource_chat.errors['chat_session_messages_send'] = 0;
 
         psource_chat.chat_privite_invite_click();
+        psource_chat.chat_private_invites_init();
 
         // Initialize avatar fallback system
         psource_chat.init_avatar_fallbacks();
@@ -144,7 +145,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         box.find('.psource-chat-module-min-hidden').removeClass('psource-chat-module-min-hidden').show();
         box.find('.psource-chat-min').show();
         box.find('.psource-chat-max').hide();
-        box.find('li.psource-chat-actions-settings').show();
+        box.find('li.psource-chat-actions-settings, li.psource-chat-private-invite').show();
     },
     mobile_grouping_render: function () {
         var group = psource_chat.mobile_group;
@@ -201,8 +202,25 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             item.marker.remove();
             delete group.items[chat_id];
         });
+        var boxesForLayout = jQuery('.psource-chat-box-site').not('.psource-chat-box-pop-out').filter(function () {
+            return this.style.display !== 'none';
+        });
+        var layoutWidth = 0;
+        var edgeOffsets = { left: 0, right: 0 };
+        boxesForLayout.each(function () {
+            var id = this.id.replace('psource-chat-box-', '');
+            layoutWidth += psource_chat.mobile_grouping_contains(id)
+                ? group.items[id].desktopBoxWidth : jQuery(this).outerWidth();
+            var session = psource_chat.settings.sessions[id];
+            if (session) {
+                var side = session.box_position_h === 'left' ? 'left' : 'right';
+                edgeOffsets[side] = Math.max(edgeOffsets[side], parseInt(session.box_offset_h, 10) || 0);
+            }
+        });
+        layoutWidth += Math.max(0, boxesForLayout.length - 1) * 10 + edgeOffsets.left + edgeOffsets.right;
         var enabled = settings.mobile_chat_grouping === 'tabs'
-            && window.innerWidth <= settings.mobile_chat_grouping_breakpoint
+            && (window.innerWidth <= settings.mobile_chat_grouping_breakpoint
+                || (boxesForLayout.length > 1 && layoutWidth > document.documentElement.clientWidth))
             && !jQuery('body').hasClass('psource-chat-pop-out');
         if (!enabled) {
             if (!group.container) return;
@@ -292,7 +310,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             var badge = jQuery('<span>', { 'class': 'psource-chat-mobile-unread', 'aria-label': settings.mobile_chat_unread_label, 'aria-live': 'polite' }).appendTo(tab);
             group.items[chat_id] = {
                 box: box, marker: marker, tab: tab, badge: badge,
-                style: box.attr('style'), role: box.attr('role'), desktopWidth: box.outerWidth(true)
+                style: box.attr('style'), role: box.attr('role'), desktopWidth: box.outerWidth(true),
+                desktopBoxWidth: box.outerWidth()
             };
             if (box.data('ui-resizable')) box.resizable('destroy');
             box.addClass('psource-chat-mobile-panel').attr({ role: 'tabpanel', 'aria-labelledby': tab_id, tabindex: '0' }).appendTo(group.panels);
@@ -519,6 +538,23 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         }
         if (Object.keys(sessions_data).length > 0) {
 
+            if (jQuery('body').hasClass('psource-chat-pop-out')) {
+                var preloaded_session_ids = Object.keys(sessions_data);
+                var has_preloaded_boxes = true;
+                for (var preloaded_chat_id in sessions_data) {
+                    if (!sessions_data.hasOwnProperty(preloaded_chat_id)) continue;
+                    var preloaded_box = document.getElementById('psource-chat-box-' + preloaded_chat_id);
+                    if (!preloaded_box || !preloaded_box.children.length) {
+                        has_preloaded_boxes = false;
+                        break;
+                    }
+                }
+                if (has_preloaded_boxes) {
+                    psource_chat.chat_sessions_init_complete(preloaded_session_ids);
+                    return;
+                }
+            }
+
             if ((psource_chat.pids['chat_sessions_init'] == '') && (psource_chat.errors['chat_sessions_init'] < 10)) {
                 //console.log('chat_sessions_init: consecutive errors['+psource_chat.errors['chat_sessions_init']+']');
 
@@ -563,26 +599,9 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                     if (chat_reply_data['css'] != undefined) {
                                         jQuery('div#psource-chat-box-' + chat_id).after(chat_reply_data['css']);
                                     }
-
-                                    psource_chat.chat_session_box_actions(chat_id);
-
-                                    // The login form labels are hidden y default via CSS. But on browsers which do not support
-                                    // placeholders (IE!) we want to show them.
-                                    if (psource_chat.isPlaceholderSupported == false) {
-                                        jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-login div.chat-login-wrap label.psource-chat-login-label').show();
-                                    }
-                                    // Need to add this to the text area at some point. Maybe when we add the send button option
-                                    //var isTextareaSupported = 'placeholder' in document.createElement('textarea');
-
-                                    jQuery('div#psource-chat-box-' + chat_id).show();
                                 }
                             }
-                            psource_chat.chat_session_set_auth_view();
-                            psource_chat.chat_session_sound_setup(0);
-                            psource_chat.chat_session_init_resizable();
-                            psource_chat.chat_session_size_box();
-                            psource_chat.chat_session_size_message_list();
-                            psource_chat.chat_session_message_update();
+                            psource_chat.chat_sessions_init_complete(Object.keys(reply_data['sessions'] || {}));
                         } else {
                             psource_chat.errors['chat_sessions_init'] = parseInt(psource_chat.errors['chat_sessions_init']) + 1;
                             var poll_interval = 1;
@@ -596,6 +615,26 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         } else {
             psource_chat.chat_session_message_update();
         }
+    },
+    chat_sessions_init_complete: function (chat_session_ids) {
+        for (var index in chat_session_ids) {
+            if (!chat_session_ids.hasOwnProperty(index)) continue;
+            var chat_id = chat_session_ids[index];
+            psource_chat.chat_session_box_actions(chat_id);
+
+            if (psource_chat.isPlaceholderSupported == false) {
+                jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-login div.chat-login-wrap label.psource-chat-login-label').show();
+            }
+
+            jQuery('div#psource-chat-box-' + chat_id).show();
+        }
+
+        psource_chat.chat_session_set_auth_view();
+        psource_chat.chat_session_sound_setup(0);
+        psource_chat.chat_session_init_resizable();
+        psource_chat.chat_session_size_box();
+        psource_chat.chat_session_size_message_list();
+        psource_chat.chat_session_message_update();
     },
     chat_session_message_update: function () {
 
@@ -995,7 +1034,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             }
             jQuery('#psource-chat-box-' + chat_session['id']).show();
             psource_chat.chat_session_init_resizable(chat_session['id']);
-            psource_chat.mobile_grouping_sync();
+            psource_chat.chat_session_size_box();
         }
     },
     // Called when the user leaves a private chat via menu option
@@ -1054,7 +1093,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                     delete psource_chat.settings['sessions'][chat_id];
 
                                     delete psource_chat.settings['user'][chat_id];
-                                    psource_chat.mobile_grouping_sync();
+                                    psource_chat.chat_session_size_box();
                                     psource_chat.cookie('psource-chat-user', JSON.stringify(psource_chat.settings['user']), {
                                         path: psource_chat_localized['settings']['cookiepath'],
                                         domain: psource_chat_localized['settings']['cookie_domain']
@@ -1221,6 +1260,24 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 }
             }
         }
+        psource_chat.mobile_grouping_sync();
+        var previous = { left: null, right: null };
+        jQuery('.psource-chat-box-site').not('.psource-chat-mobile-panel, .psource-chat-box-pop-out').filter(':visible').each(function () {
+            var box = jQuery(this);
+            var id = this.id.replace('psource-chat-box-', '');
+            var session = psource_chat.settings.sessions[id];
+            if (!session || box.css('position') !== 'fixed') return;
+            var side = session.box_position_h === 'left' ? 'left' : 'right';
+            if (previous[side]) {
+                var previousRect = previous[side].getBoundingClientRect();
+                if (side === 'left') {
+                    box.css({ left: (previousRect.right + 10) + 'px', right: 'auto', marginLeft: 0 });
+                } else {
+                    box.css({ right: (window.innerWidth - previousRect.left + 10) + 'px', left: 'auto', marginRight: 0 });
+                }
+            }
+            previous[side] = this;
+        });
         psource_chat.chat_session_size_message_list();
     },
     chat_session_init_resizable: function (chat_id) {
@@ -1279,7 +1336,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     psource_chat.settings['sessions'][target_chat_id]['box_width'] = chat_box.outerWidth() + 'px';
                     psource_chat.settings['sessions'][target_chat_id]['box_height'] = chat_box.outerHeight() + 'px';
 
-                    psource_chat.chat_session_size_message_list();
+                    psource_chat.chat_session_size_box();
                 }
             });
         };
@@ -1392,6 +1449,44 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             }
         }
     },
+    chat_session_apply_toolbar_permissions: function (chat_id, chat_session) {
+        var chat_box = jQuery('#psource-chat-box-' + chat_id);
+        var auth_type = psource_chat.settings['auth']['type'];
+        var permission_group = auth_type === 'public_user' ? 'public_user' : 'wordpress';
+        var permissions = chat_session['toolbar_permissions'] && chat_session['toolbar_permissions'][permission_group];
+        var is_allowed = function (feature) {
+            return !Array.isArray(permissions) || permissions.indexOf(feature) !== -1;
+        };
+        var uploads_enabled = chat_session['file_uploads_enabled'] === 'enabled'
+            && psource_chat_localized.upload_settings
+            && psource_chat_localized.upload_settings.enabled;
+        var allow_uploads = is_allowed('uploads') && uploads_enabled;
+        var allow_emojis = is_allowed('emojis') && chat_session['box_emoticons'] === 'enabled';
+        var allow_markup = is_allowed('markup')
+            && (chat_session['buttonbar'] === 'markup' || chat_session['buttonbar'] === 'enabled');
+        var allow_links = is_allowed('links')
+            && (chat_session['buttonbar'] === 'markup' || chat_session['buttonbar'] === 'enabled');
+
+        chat_box.find('.psource-chat-action-menu-item-file-upload, .psource-chat-upload-container').toggle(allow_uploads);
+        chat_box.find('.psource-chat-send-input-emoticons').toggleClass('psource-chat-auth-disabled', !allow_emojis);
+        var emoji_picker = jQuery('.psource-chat-emoji-picker').filter(function () {
+            return String(jQuery(this).attr('data-chat-id')) === String(chat_id);
+        });
+        if (!allow_emojis) {
+            emoji_picker.removeClass('active').removeAttr('style');
+        }
+        emoji_picker.toggleClass('psource-chat-auth-disabled', !allow_emojis);
+
+        var markup_buttons = chat_box.find('.psource-chat-markup-toolbar button');
+        markup_buttons.each(function () {
+            var is_link_button = jQuery(this).attr('data-markup-action') === 'link';
+            jQuery(this).toggle(is_link_button ? allow_links : allow_markup);
+        });
+        chat_box.find('.psource-chat-markup-toolbar').toggle(markup_buttons.filter(function () {
+            return jQuery(this).css('display') !== 'none';
+        }).length > 0);
+    },
+
     // This function contains somewhat funky logic. Its role is to keep certain module visible based on the users auth ability.
     // This function also considers the site type sessions which might be minimized.
     chat_session_set_auth_view: function () {
@@ -1407,6 +1502,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             // Hide the chat module for login because the user is already there.
             jQuery('div.psource-chat-box div.psource-chat-module-login').hide();
             jQuery('div.psource-chat-box div.psource-chat-module-login-prompt').hide();
+            jQuery('div.psource-chat-box div.psource-chat-module-sticky-message').hide();
 
             //jQuery('div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu li.psource-chat-actions-settings-pop-out').show();
             if (jQuery('body').hasClass('psource-chat-pop-out'))
@@ -1431,6 +1527,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
 
                 var chat_session = psource_chat.settings['sessions'][chat_id];
                 if (chat_session == undefined) continue;
+
+                this.chat_session_apply_toolbar_permissions(chat_id, chat_session);
 
                 if (jQuery('div#psource-chat-box-' + chat_session['id']).hasClass('psource-chat-session-ip-blocked')) {
                     if (chat_session['moderator'] == "no") {
@@ -1460,6 +1558,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         //if (chat_session['session_status'] == 'closed') {
                         if (jQuery('div#psource-chat-box-' + chat_session['id']).hasClass('psource-chat-session-closed')) {
                             jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-message-area').hide();
+                            jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-sticky-message').hide();
                         } else {
                             jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-message-area').show();
 
@@ -1605,10 +1704,21 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         } else if (chat_session['noauth_view'] == "no-login") {
                             jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-login-prompt').hide();
                             jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-login').hide();
+                            jQuery('div#psource-chat-box-' + chat_session['id'] + ' div.psource-chat-module-sticky-message').hide();
 
                             jQuery('div.psource-chat-box ul.psource-chat-actions-menu li.psource-chat-action-menu-item-login').hide();
                             jQuery('div.psource-chat-box ul.psource-chat-actions-menu li.psource-chat-action-menu-item-logout').hide();
 
+                        } else if (chat_session['noauth_view'] == "sticky-message") {
+                            var sticky_chat_box = jQuery('div#psource-chat-box-' + chat_session['id']);
+                            sticky_chat_box.find('div.psource-chat-module-sticky-message').show();
+                            sticky_chat_box.find('div.psource-chat-module-messages-list').hide();
+                            sticky_chat_box.find('div.psource-chat-module-users-list').hide();
+                            if (sticky_chat_box.find('div.psource-chat-module-login').is(':visible')) {
+                                sticky_chat_box.find('div.psource-chat-module-login-prompt').hide();
+                            } else {
+                                sticky_chat_box.find('div.psource-chat-module-login-prompt').show();
+                            }
                         }
                     }
                 }
@@ -2171,8 +2281,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
     chat_session_admin_row_actions: function (chat_id) {
 
         if (psource_chat.settings['auth']['auth_hash'] != undefined) {
-            jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-admin-actions-item-invite a[rel="' + psource_chat.settings['auth']['auth_hash'] + '"]').each(function () {
-                jQuery(this).parents('li.psource-chat-admin-actions-item-invite').hide();
+            jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-user-invite a[rel="' + psource_chat.settings['auth']['auth_hash'] + '"]').each(function () {
+                jQuery(this).parents('li.psource-chat-user-invite').hide();
             });
         }
 
@@ -2186,7 +2296,12 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             var chat_session = psource_chat.chat_session_get_session_by_id(chat_id);
             if (chat_session == undefined) return false;
 
-            if (jQuery(this).hasClass('psource-chat-admin-actions-item-delete')) {
+            if (jQuery(this).hasClass('psource-chat-user-invite')) {
+                var user_hash = jQuery(this).attr('rel');
+                if (user_hash && user_hash !== psource_chat.settings['auth']['auth_hash']) {
+                    psource_chat.chat_process_private_invite(user_hash);
+                }
+            } else if (jQuery(this).hasClass('psource-chat-admin-actions-item-delete')) {
                 if (jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box-moderator div.psource-chat-module-messages-list #psource-chat-row-' + row_id).hasClass('psource-chat-row-deleted'))
                     var admin_action = "undelete";
                 else
@@ -2201,6 +2316,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     data: {
                         'action': 'chatProcess',
                         'function': 'chat_session_moderate_message',
+                        'nonce': psource_chat_localized['settings']['nonce'],
                         'chat_id': chat_id,
                         'chat_session': chat_session,
                         'row_id': row_id,
@@ -2239,6 +2355,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     data: {
                         'action': 'chatProcess',
                         'function': 'chat_session_moderate_ipaddress',
+                        'nonce': psource_chat_localized['settings']['nonce'],
                         'chat_id': chat_id,
                         'chat_session': chat_session,
                         'ip_address': row_ip_address,
@@ -2276,6 +2393,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     data: {
                         'action': 'chatProcess',
                         'function': 'chat_session_moderate_user',
+                        'nonce': psource_chat_localized['settings']['nonce'],
                         'chat_id': chat_id,
                         'chat_session': chat_session,
                         'moderate_item': row_user,
@@ -2297,14 +2415,6 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         }
                     }
                 });
-            }
-            else if (jQuery(this).hasClass('psource-chat-user-invite')) {
-
-                var user_hash = jQuery(this).attr('rel');
-                if (user_hash != '') {
-                    //console.log('chat_session_admin_row_actions user_hash=['+user_hash+']');
-                    psource_chat.chat_process_private_invite(user_hash);
-                }
             }
             return false;
         });
@@ -2474,6 +2584,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             data: {
                 'action': 'chatProcess',
                 'function': 'chat_session_moderate_status',
+                'nonce': psource_chat_localized['settings']['nonce'],
                 'chat_session': psource_chat.chat_session_get_session_by_id(chat_id),
                 'chat_session_status': chat_session_status,
                 //'psource-chat-auth': psource_chat.settings['auth'],
@@ -2531,9 +2642,6 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
 
         if (chat_session['users_list_position'] == "none") return;
 
-        // We don't show ourselves to ourselves
-        if (user['auth_hash'] == psource_chat.settings['auth']['auth_hash']) return;
-
         var user_id = user.auth_hash;
 
         if (!jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type).length) {
@@ -2541,41 +2649,63 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         }
 
         if (!jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type + ' li#psource-chat-user-' + user_id).length) {
-            var user_html;
-            if ((chat_session['users_list_show'] == "avatar") && (user['avatar'] != undefined)) {
-                user_html = '<li id="psource-chat-user-' + user_id + '" class="psource-chat-user"><a title="@' + user['name'] + '" href="#">' + user['avatar'] + '</a></li>';
+            var $user_item = jQuery('<li>', {
+                id: 'psource-chat-user-' + user_id,
+                class: 'psource-chat-user'
+            });
+            var $user_link = jQuery('<a>', { href: '#' }).attr('title', '@' + user.name);
+            var $avatar;
+
+            if (user.avatar) {
+                $avatar = jQuery(user.avatar).filter('img').first();
+                if (!$avatar.length) {
+                    $avatar = jQuery(user.avatar).find('img').first();
+                }
+            }
+
+            if (chat_session.users_list_show == 'avatar') {
+                if ($avatar && $avatar.length) {
+                    $user_item.addClass('psource-chat-user-avatar-only');
+                    $user_link.append($avatar);
+                } else {
+                    $user_item.addClass('psource-chat-user-avatar-fallback');
+                    $user_link.text(user.name);
+                }
+            } else if (chat_session.users_list_show == 'avatar_name' && $avatar && $avatar.length) {
+                $user_item.addClass('psource-chat-user-avatar-name');
+                $user_link.append(jQuery('<span>', { class: 'psource-chat-user-avatar-wrap' }).append($avatar));
+                $user_link.append(jQuery('<span>', {
+                    class: 'psource-chat-user-name-label',
+                    text: user.name
+                }));
+            } else if (chat_session.users_list_show == 'avatar_name') {
+                $user_item.addClass('psource-chat-user-avatar-fallback');
+                $user_link.text(user.name);
             } else {
-                user_html = '<li id="psource-chat-user-' + user_id + '" class="psource-chat-user"><a title="@' + user['name'] + '" href="#">' + user['name'] + '</a></li>';
+                $user_item.addClass('psource-chat-user-name');
+                $user_link.text(user.name);
             }
-            if (user_html != '') {
-                jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type).append(user_html);
 
-                // Need to setup the click action...
-                jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type + ' li#psource-chat-user-' + user_id + ' a').on( "click", function (event) {
-                    event.preventDefault();
-                    var name_title = jQuery(this).attr('title');
-                    if (name_title != '') {
-                        //var existing_text = jQuery('#psource-chat-box-'+chat_id+' textarea.psource-chat-send').val();
-                        //if (existing_text != '') existing_text = existing_text+' ';
-                        //jQuery('#psource-chat-box-'+chat_id+' textarea.psource-chat-send').val(existing_text+jQuery(this).attr('title')).focus();
-                        var textarea_el = jQuery('#psource-chat-box-' + chat_id + ' textarea.psource-chat-send');
-                        var existing_text = jQuery(textarea_el).val();
-                        if (psource_chat.isPlaceholderSupported == false) {
-                            //console.log('isPlaceholderSupported is FALSE');
-
-                            var placeholder_text = jQuery(textarea_el).attr('placeholder');
-                            //console.log('placeholder_text['+placeholder_text+'] existing_text['+existing_text+']');
-                            if (placeholder_text == existing_text) {
-                                existing_text = '';
-                            }
+            $user_link.on('click', function (event) {
+                event.preventDefault();
+                var name_title = jQuery(this).attr('title');
+                if (name_title != '') {
+                    var textarea_el = jQuery('#psource-chat-box-' + chat_id + ' textarea.psource-chat-send');
+                    var existing_text = jQuery(textarea_el).val();
+                    if (psource_chat.isPlaceholderSupported == false) {
+                        var placeholder_text = jQuery(textarea_el).attr('placeholder');
+                        if (placeholder_text == existing_text) {
+                            existing_text = '';
                         }
-                        if (existing_text != '') existing_text = existing_text + ' ';
-                        existing_text = existing_text + name_title + ' ';
-                        //psource_chat.moveCaretToEnd(textarea_el);
-                        jQuery(textarea_el).val(existing_text).trigger('focus');
                     }
-                });
-            }
+                    if (existing_text != '') existing_text = existing_text + ' ';
+                    existing_text = existing_text + name_title + ' ';
+                    jQuery(textarea_el).val(existing_text).trigger('focus');
+                }
+            });
+
+            $user_item.append($user_link);
+            jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type).append($user_item);
         }
     },
     chat_session_remove_user_from_list: function (chat_id, user_id, user_type) {
@@ -2676,8 +2806,15 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 for (var user_id in active_users[user_type]) {
                     if (!active_users[user_type].hasOwnProperty(user_id)) continue;
 
-                    // Don't add the current user to our internal list
-                    if (user_id != psource_chat.settings['auth']['auth_hash']) {
+                    var current_auth_hash = psource_chat.settings['auth']['auth_hash'];
+                    if (current_auth_hash !== undefined && user_id == current_auth_hash) {
+                        if (active_users[user_type][user_id]['connect_status'] == 'accepted') {
+                            psource_chat.chat_session_add_user_to_list(chat_id, active_users[user_type][user_id], user_type);
+                        }
+                        continue;
+                    }
+
+                    // Track other participants without treating the current user as an arrival.
                         var connect_status = '';
                         if (chat_session['users'][user_type][user_id] == undefined) {
                             chat_session['users'][user_type][user_id] = active_users[user_type][user_id];
@@ -2690,7 +2827,6 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                 connect_status = active_users[user_type][user_id]['connect_status'];
                             } else if (active_users[user_type][user_id]['connect_status'] == "exited") {
                                 connect_status = active_users[user_type][user_id]['connect_status'];
-                            }
                         }
 
                         //var user_inst = active_users[user_type][user_id];
@@ -2815,18 +2951,230 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     'psource-chat-settings-request-uri': psource_chat_localized['settings']['REQUEST_URI']
                 },
                 success: function (reply_data) {
-                    if (reply_data != undefined) {
-                        if (reply_data['errorStatus'] != undefined) {
-                            if (reply_data['errorStatus'] == true) {
-                                if (reply_data['errorText'] != undefined) {
-                                    //console.log("Chat: chat_session_moderate_user: reply [%s]", reply_data['errorText']);
-                                }
-                            }
-                        }
+                    if (!reply_data || reply_data.success === false || reply_data.errorStatus === true) {
+                        var error = reply_data && (reply_data.errorText || (reply_data.data && reply_data.data.message));
+                        window.alert(error || psource_chat_localized.settings.private_invite_messages.send_error);
                     }
+                },
+                error: function (xhr) {
+                    var reply = xhr.responseJSON;
+                    window.alert(reply && reply.data && reply.data.message ? reply.data.message : psource_chat_localized.settings.private_invite_messages.send_error);
                 }
             });
         }
+    },
+
+    chat_private_invites_init: function () {
+        var messages = psource_chat_localized['settings']['private_invite_messages'];
+
+        jQuery(document).on('click', '.psource-chat-private-invite-toggle', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            var button = jQuery(this);
+            var item = button.closest('.psource-chat-private-invite');
+            var panel = item.find('.psource-chat-private-invite-panel');
+            var open = panel.prop('hidden');
+
+            jQuery('.psource-chat-private-invite-panel').prop('hidden', true);
+            jQuery('.psource-chat-private-invite-toggle').attr('aria-expanded', 'false');
+            panel.prop('hidden', !open);
+            button.attr('aria-expanded', open ? 'true' : 'false');
+
+            if (!open) {
+                return;
+            }
+
+            var rect = this.getBoundingClientRect();
+            var viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+            var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+            var width = Math.min(260, Math.max(0, viewportWidth - 16));
+            var left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
+            var spaceBelow = viewportHeight - rect.bottom - 12;
+            var spaceAbove = rect.top - 12;
+            var above = spaceBelow < 180 && spaceAbove > spaceBelow;
+            panel.css({
+                position: 'fixed',
+                left: left + 'px',
+                right: 'auto',
+                top: above ? 'auto' : (rect.bottom + 4) + 'px',
+                bottom: above ? (viewportHeight - rect.top + 4) + 'px' : 'auto',
+                width: width + 'px',
+                maxHeight: Math.max(0, above ? spaceAbove : spaceBelow) + 'px'
+            });
+
+            var source = item.attr('data-invite-source');
+            if ((source === 'friends' || source === 'both') && item.data('friends-loaded') !== true) {
+                psource_chat.chat_private_invite_load_users(item, 'friends', '');
+            } else if (source === 'users') {
+                item.find('.psource-chat-private-invite-status').text(messages.search_min);
+            }
+        });
+
+        jQuery(document).on('click', function (event) {
+            if (!jQuery(event.target).closest('.psource-chat-private-invite').length) {
+                jQuery('.psource-chat-private-invite-panel').prop('hidden', true);
+                jQuery('.psource-chat-private-invite-toggle').attr('aria-expanded', 'false');
+            }
+        });
+
+        jQuery(document).on('input', '.psource-chat-private-invite-search', function () {
+            var input = jQuery(this);
+            var item = input.closest('.psource-chat-private-invite');
+            var status = item.find('.psource-chat-private-invite-status');
+            var query = input.val().toString().trim();
+
+            window.clearTimeout(input.data('search-timer'));
+            item.data('invite-search-request-id', (item.data('invite-search-request-id') || 0) + 1);
+            if (query.length < 2) {
+                item.find('.psource-chat-private-invite-results').empty();
+                status.text(messages.search_min);
+                return;
+            }
+
+            status.text(messages.searching);
+            input.data('search-timer', window.setTimeout(function () {
+                psource_chat.chat_private_invite_load_users(item, 'search', query);
+            }, 250));
+        });
+
+        jQuery(document).on('click', '.psource-chat-private-invite-user', function () {
+            var button = jQuery(this);
+            var item = button.closest('.psource-chat-private-invite');
+            psource_chat.chat_private_invite_send(item, button.attr('data-user-hash'), button.attr('data-source'), button);
+        });
+
+        jQuery(document).on('change', '.psource-chat-private-invite-friends', function () {
+            jQuery(this).closest('.psource-chat-private-invite').find('.psource-chat-private-invite-friend-send').prop('disabled', !this.value);
+        });
+
+        jQuery(document).on('click', '.psource-chat-private-invite-friend-send', function () {
+            var button = jQuery(this);
+            var item = button.closest('.psource-chat-private-invite');
+            psource_chat.chat_private_invite_send(item, item.find('.psource-chat-private-invite-friends').val(), 'friends', button);
+        });
+    },
+
+    chat_private_invite_load_users: function (item, source, query) {
+        var messages = psource_chat_localized['settings']['private_invite_messages'];
+        var requestKey = 'invite-' + source + '-request-id';
+        var requestId = (item.data(requestKey) || 0) + 1;
+        var status = item.find(source === 'friends' ? '.psource-chat-private-invite-friends-status' : '.psource-chat-private-invite-status');
+        item.data(requestKey, requestId);
+        if (source === 'search') item.find('.psource-chat-private-invite-results').empty();
+        status.text(messages.loading);
+
+        jQuery.ajax({
+            type: 'POST',
+            url: psource_chat_localized['settings']['ajax_url'],
+            dataType: 'json',
+            cache: false,
+            data: {
+                action: 'chatProcess',
+                function: 'chat_private_invite_get_users',
+                nonce: psource_chat_localized['settings']['nonce'],
+                'chat-id': item.attr('data-chat-id'),
+                source: source,
+                query: query
+            }
+        }).done(function (reply) {
+            if (item.data(requestKey) !== requestId) {
+                return;
+            }
+
+            if (!reply || reply.success !== true || !reply.data || !jQuery.isArray(reply.data.users)) {
+                var error = reply && reply.data && reply.data.message ? reply.data.message : messages.load_error;
+                status.text(error);
+                return;
+            }
+
+            if (source === 'friends') {
+                item.data('friends-loaded', true);
+            }
+
+            if (!reply.data.users.length) {
+                status.text(messages.no_results);
+                return;
+            }
+
+            var results = item.find('.psource-chat-private-invite-results');
+            var friends = item.find('.psource-chat-private-invite-friends');
+            jQuery.each(reply.data.users, function (index, user) {
+                if (source === 'friends') {
+                    friends.append(jQuery('<option></option>').val(user.user_hash).text(user.name));
+                    return;
+                }
+                var result = jQuery('<button type="button"></button>')
+                    .addClass('psource-chat-private-invite-user')
+                    .attr('data-user-hash', user.user_hash)
+                    .attr('data-source', user.source)
+                    .attr('role', 'option')
+                    .text(user.name);
+                results.append(result);
+            });
+            if (source === 'friends') friends.prop('disabled', false);
+            status.text('');
+        }).fail(function (xhr) {
+            if (item.data(requestKey) !== requestId) {
+                return;
+            }
+            var response = xhr.responseJSON;
+            var error = response && response.data && response.data.message ? response.data.message : messages.load_error;
+            status.text(error);
+        });
+    },
+
+    chat_private_invite_send: function (item, userHash, source, button) {
+        var messages = psource_chat_localized['settings']['private_invite_messages'];
+        if (!userHash || !source) {
+            return;
+        }
+
+        button.prop('disabled', true);
+        item.find('.psource-chat-private-invite-status').text(messages.sending);
+        jQuery.ajax({
+            type: 'POST',
+            url: psource_chat_localized['settings']['ajax_url'],
+            dataType: 'json',
+            cache: false,
+            data: {
+                action: 'chatProcess',
+                function: 'chat_private_invite_add_user',
+                nonce: psource_chat_localized['settings']['nonce'],
+                'chat-id': item.attr('data-chat-id'),
+                'user-hash': userHash,
+                source: source
+            }
+        }).done(function (reply) {
+            if (reply && reply.success === true) {
+                if (source === 'friends') {
+                    item.find('.psource-chat-private-invite-friends option').filter(function () {
+                        return this.value === userHash;
+                    }).remove();
+                    item.find('.psource-chat-private-invite-friends').val('');
+                    button.prop('disabled', true);
+                } else {
+                    button.remove();
+                }
+                item.find('.psource-chat-private-invite-user').filter(function () {
+                    return jQuery(this).attr('data-user-hash') === userHash;
+                }).remove();
+                item.find('.psource-chat-private-invite-friends option').filter(function () {
+                    return this.value === userHash;
+                }).remove();
+                item.find('.psource-chat-private-invite-status').text(reply.data && reply.data.message ? reply.data.message : messages.invite_sent);
+                return;
+            }
+
+            button.prop('disabled', false);
+            var error = reply && reply.data && reply.data.message ? reply.data.message : messages.send_error;
+            item.find('.psource-chat-private-invite-status').text(error);
+        }).fail(function (xhr) {
+            button.prop('disabled', false);
+            var response = xhr.responseJSON;
+            var error = response && response.data && response.data.message ? response.data.message : messages.send_error;
+            item.find('.psource-chat-private-invite-status').text(error);
+        });
     },
 
     chat_process_user_status_change: function (user_new_status) {
@@ -2944,7 +3292,10 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         //edToolbar('#'+chat_box_id+'.psource-chat-box div.psource-chat-module-message-area textarea.psource-chat-send').
 
         // Just in case we received wrong status from the server. Go through the Site floating windows and set open or closed.
-        if (psource_chat.mobile_grouping_contains(chat_id)) {
+        if (jQuery('body').hasClass('psource-chat-pop-out')) {
+            psource_chat.mobile_grouping_expand(chat_id);
+            jQuery('#psource-chat-box-' + chat_id + ' li.psource-chat-private-invite').show();
+        } else if (psource_chat.mobile_grouping_contains(chat_id)) {
             psource_chat.mobile_grouping_expand(chat_id);
             psource_chat.chat_session_set_auth_view();
         } else if (psource_chat.settings['user'][chat_id]['status_max_min'] == "max") {
@@ -3191,35 +3542,59 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             if (psource_chat.settings['auth']['type'] == "wordpress") {
                 // There is no logout for wordpress users.
                 return;
-
-            } else if (psource_chat.settings['auth']['type'] == "public_user") {
-                psource_chat.chat_session_revoke_rest_tokens();
-                psource_chat.settings['auth'] = {};
-
             }
 
-            // Update our cookie
-            psource_chat.persist_auth_cookie();
+            var logout_link = jQuery(this);
+            var finish_logout = function () {
+                if (psource_chat.settings['auth']['type'] == "public_user") {
+                    psource_chat.chat_session_revoke_rest_tokens();
+                    psource_chat.settings['auth'] = {};
+                }
 
-            //Hide settings menu
-            jQuery(this).closest('.psource-chat-actions-settings-menu').slideUp(200);
+                psource_chat.persist_auth_cookie();
+                logout_link.closest('.psource-chat-actions-settings-menu').slideUp(200);
 
-            // Update the auth toggle display immediately
-            var authMenuItem = jQuery(this).closest('li.psource-chat-action-menu-item-auth-toggle');
-            var currentIcon = jQuery(this).find('span[class*="psource-chat-icon-"]');
-            var linkElement = jQuery(this);
-            
-            // Switch to login state
-            authMenuItem.removeClass('logged-in').addClass('logged-out');
-            currentIcon.removeClass('psource-chat-icon-logout').addClass('psource-chat-icon-login');
-            linkElement.removeClass('psource-chat-action-logout').addClass('psource-chat-action-login');
-            linkElement.attr('title', 'Im Chat anmelden');
-            linkElement.contents().filter(function() {
-                return this.nodeType === 3; // Text nodes
-            }).first().replaceWith('Anmelden');
+                var auth_menu_item = logout_link.closest('li.psource-chat-action-menu-item-auth-toggle');
+                var current_icon = logout_link.find('span[class*="psource-chat-icon-"]');
+                auth_menu_item.removeClass('logged-in').addClass('logged-out');
+                current_icon.removeClass('psource-chat-icon-logout').addClass('psource-chat-icon-login');
+                logout_link.removeClass('psource-chat-action-logout').addClass('psource-chat-action-login');
+                logout_link.attr('title', 'Im Chat anmelden');
+                logout_link.contents().filter(function () {
+                    return this.nodeType === 3;
+                }).first().replaceWith('Anmelden');
+                psource_chat.chat_session_site_reload(chat_id);
+            };
 
-            // Reload the page or update the chat session
-            psource_chat.chat_session_site_reload(chat_id);
+            if (psource_chat.settings['auth']['type'] == "public_user") {
+                jQuery.ajax({
+                    type: 'POST',
+                    url: psource_chat_localized['settings']['ajax_url'],
+                    dataType: 'json',
+                    data: {
+                        action: 'chatProcess',
+                        function: 'chat_guest_logout',
+                        nonce: psource_chat_localized['settings']['nonce'],
+                        chat_id: chat_id,
+                        chat_session: psource_chat.settings['sessions'][chat_id]
+                    }
+                }).done(function (reply) {
+                    if (reply && reply.errorStatus === false) {
+                        finish_logout();
+                        return;
+                    }
+                    window.alert(reply && reply.errorText ? reply.errorText : 'Die Abmeldung ist fehlgeschlagen.');
+                }).fail(function (xhr) {
+                    var error = xhr.responseJSON;
+                    var message = error && error.errorText ? error.errorText : '';
+                    if (!message && error && typeof error.data === 'string') {
+                        message = error.data;
+                    }
+                    window.alert(message || 'Die Abmeldung ist fehlgeschlagen. Bitte versuche es erneut.');
+                });
+            } else {
+                finish_logout();
+            }
 
             return false;
         });
@@ -3231,9 +3606,19 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             psource_chat.chat_session_remove_item(chat_id);
         });
 
+        jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box').on('click', 'button.psource-chat-login-open', function (event) {
+            event.preventDefault();
+            var chat_box = jQuery(this).closest('.psource-chat-box');
+            jQuery(this).attr('aria-expanded', 'true');
+            chat_box.find('div.psource-chat-module-login-prompt').hide();
+            chat_box.find('div.psource-chat-module-login').show();
+            chat_box.find('div.psource-chat-module-login input.psource-chat-login-name, div.psource-chat-module-login input.psource-chat-login-email').filter(':visible').first().trigger('focus');
+        });
+
         // From the login form if the Cancel button is clicked. Cancel and return to default view.
         jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box button.psource-chat-login-cancel').on( "click", function () {
             var chat_box = jQuery(this).parents('.psource-chat-box');
+            jQuery('button.psource-chat-login-open', chat_box).attr('aria-expanded', 'false');
             jQuery('div.psource-chat-module-login', chat_box).hide();
             psource_chat.chat_session_set_auth_view();
             return false;
@@ -3249,6 +3634,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
 
             var form_name = jQuery('#' + chat_box_id + ' input.psource-chat-login-name').val();
             var form_email = jQuery('#' + chat_box_id + ' input.psource-chat-login-email').val();
+            form_name = form_name || '';
+            form_email = form_email || '';
 
             var user_info = {};
             user_info['type'] = 'public_user';
@@ -3552,6 +3939,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         // Swap our corner images - Maximiert: zeige Minimize-Button (rotes -), verstecke Maximize-Button
         jQuery('.psource-chat-module-header span.psource-chat-min', chat_box).show();
         jQuery('.psource-chat-module-header span.psource-chat-max', chat_box).hide();
+        jQuery('.psource-chat-module-header li.psource-chat-private-invite', chat_box).show();
 
         jQuery('.psource-chat-module-header span.psource-chat-title-count', chat_box).html('');
         jQuery('.psource-chat-module-header span.psource-chat-title-count', chat_box).attr('last_row_count', '0');
@@ -3605,6 +3993,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         // Swap our corner images - Minimiert: verstecke Minimize-Button, zeige Maximize-Button (grünes +)
         jQuery('.psource-chat-module-header span.psource-chat-min', chat_box).hide();
         jQuery('.psource-chat-module-header span.psource-chat-max', chat_box).show();
+        jQuery('.psource-chat-module-header li.psource-chat-private-invite', chat_box).hide();
         jQuery('.psource-chat-module-header span.psource-chat-title-count', chat_box).show();
 
         if (jQuery(chat_box).data('ui-resizable')) {
@@ -3631,6 +4020,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
     chat_session_user_login: function (user_info, chat_box_id) {
 
         //console.log('chat_session_user_login user_info %o', user_info);
+        var session_id = chat_box_id.replace('psource-chat-box-', '');
+        var chat_session = psource_chat.settings['sessions'][session_id];
 
         jQuery.ajax({
             type: "POST",
@@ -3641,6 +4032,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 'function': 'chat_user_login',
                 'action': 'chatProcess',
                 'user_info': user_info,
+                'chat_session': chat_session,
+                'chat_id': session_id,
                 //'psource-chat-settings': psource_chat_localized['settings']
                 //'psource-chat-settings-abspath': psource_chat_localized['settings']['ABSPATH'],
                 'psource-chat-settings-request-uri': psource_chat_localized['settings']['REQUEST_URI']
@@ -3777,15 +4170,11 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 }
             });
         }
-        $public_chat_invite = jQuery('.psource-chat-admin-actions-item.psource-chat-user-invite');
         $single_member_page_invite = jQuery('.psource-chat-button.psource-chat-user-invite');
 
         //Single members page, If user clicks on private chat button
-        if ($public_chat_invite.length) {
-            psource_chat.handle_private_chat_click($public_chat_invite);
-        }
         if ($single_member_page_invite.length) {
-            psource_chat.handle_private_chat_click($public_chat_invite);
+            psource_chat.handle_private_chat_click($single_member_page_invite);
         }
 
         if (jQuery('select.psource-chat-status-widget').length) {
@@ -3977,7 +4366,7 @@ jQuery(document).ready(function () {
         }
 
         function positionPickerInChatBox(picker, chatBox) {
-            if (!picker || !picker.length || !chatBox || !chatBox.length) {
+            if (!picker || !picker.length || !chatBox || !chatBox.length || jQuery('body').hasClass('psource-chat-pop-out')) {
                 return false;
             }
 
@@ -4013,7 +4402,20 @@ jQuery(document).ready(function () {
 
             var pickerWidth = Math.min(320, Math.max(220, viewportWidth - 24));
             var maxPickerHeight = Math.min(360, Math.max(180, viewportHeight - 24));
-            var desiredHeight = Math.min(360, Math.max(220, viewportHeight * 0.45));
+
+            picker.css({
+                'position': 'fixed',
+                'top': '0',
+                'bottom': 'auto',
+                'left': '0',
+                'right': 'auto',
+                'width': pickerWidth + 'px',
+                'max-height': maxPickerHeight + 'px',
+                'height': 'auto',
+                'margin': '0',
+                'transform': 'none'
+            });
+            var desiredHeight = picker[0].getBoundingClientRect().height;
 
             var left = rect.left;
             if (left + pickerWidth > viewportWidth - 8) {
@@ -4042,7 +4444,8 @@ jQuery(document).ready(function () {
                 'max-height': maxPickerHeight + 'px',
                 'height': 'auto',
                 'z-index': '10000',
-                'display': 'block'
+                'display': 'block',
+                'transform': 'none'
             });
         }
 
@@ -4092,7 +4495,7 @@ jQuery(document).ready(function () {
                     positionPickerToTrigger(picker, jQuery(this));
                 }
             } else {
-                picker.css({'position': '', 'top': '', 'left': '', 'right': '', 'bottom': '', 'width': '', 'max-height': '', 'height': '', 'display': ''});
+                picker.css({'position': '', 'top': '', 'left': '', 'right': '', 'bottom': '', 'width': '', 'max-height': '', 'height': '', 'display': '', 'transform': '', 'margin': ''});
             }
             
             // Focus search field if visible
@@ -4117,7 +4520,7 @@ jQuery(document).ready(function () {
                 jQuery(this)
                     .closest('.psource-chat-emoji-picker')
                     .removeClass('active')
-                    .css({'position': '', 'top': '', 'left': '', 'right': '', 'bottom': '', 'width': '', 'max-height': '', 'height': '', 'display': ''});
+                    .css({'position': '', 'top': '', 'left': '', 'right': '', 'bottom': '', 'width': '', 'max-height': '', 'height': '', 'display': '', 'transform': '', 'margin': ''});
 
                 return false;
             });
@@ -4216,13 +4619,13 @@ jQuery(document).ready(function () {
             }
             
             // Close emoji picker
-            jQuery(this).closest('.psource-chat-emoji-picker').removeClass('active');
+            jQuery(this).closest('.psource-chat-emoji-picker').removeClass('active').css('display', '');
         });
         
         // Close emoji picker when clicking outside
         jQuery(document).off('click.emoji-outside').on('click.emoji-outside', function(e) {
             if (!jQuery(e.target).closest('.psource-chat-emoji-picker, .psource-chat-emoticons-menu').length) {
-                jQuery('.psource-chat-emoji-picker').removeClass('active');
+                jQuery('.psource-chat-emoji-picker').removeClass('active').css('display', '');
             }
         });
         
@@ -4293,7 +4696,7 @@ jQuery(document).ready(function () {
         }
 
         function positionNativeInChatBox(picker, chatBox) {
-            if (!picker || !chatBox || typeof chatBox.getBoundingClientRect !== 'function') {
+            if (!picker || !chatBox || document.body.classList.contains('psource-chat-pop-out') || typeof chatBox.getBoundingClientRect !== 'function') {
                 return false;
             }
 
@@ -4351,7 +4754,17 @@ jQuery(document).ready(function () {
                 var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 768;
                 var pickerWidth = Math.min(320, Math.max(220, viewportWidth - 24));
                 var maxPickerHeight = Math.min(360, Math.max(180, viewportHeight - 24));
-                var desiredHeight = Math.min(360, Math.max(220, viewportHeight * 0.45));
+                picker.style.position = 'fixed';
+                picker.style.top = '0';
+                picker.style.bottom = 'auto';
+                picker.style.left = '0';
+                picker.style.right = 'auto';
+                picker.style.width = pickerWidth + 'px';
+                picker.style.maxHeight = maxPickerHeight + 'px';
+                picker.style.height = 'auto';
+                picker.style.margin = '0';
+                picker.style.transform = 'none';
+                var desiredHeight = picker.getBoundingClientRect().height;
                 var left = rect.left;
                 if (left + pickerWidth > viewportWidth - 8) {
                     left = viewportWidth - pickerWidth - 8;
@@ -4376,6 +4789,7 @@ jQuery(document).ready(function () {
                 picker.style.maxHeight = maxPickerHeight + 'px';
                 picker.style.height = 'auto';
                 picker.style.zIndex = '10000';
+                picker.style.transform = 'none';
             }
         }, true);
     })();

@@ -62,11 +62,13 @@ Prüfe insbesondere:
 - erlaubte Rollen und Moderator-Rollen
 - Ton, Anzeigeoptionen und Eingabemodus
 
-Auf kleinen Bildschirmen gruppiert PS Chat Corner-, Netzwerk- und private
-Chats standardmäßig in einem gemeinsamen Fenster mit Tabs. Unter
-**Frontendchat → Position** kann die Gruppierung abgeschaltet oder der
+PS Chat gruppiert Corner-, Netzwerk- und private Chats standardmäßig in einem
+gemeinsamen Fenster mit Tabs, wenn der konfigurierte Breakpoint erreicht ist
+oder die Fenster nebeneinander nicht genügend Platz haben. Unter
+**Frontendchat → Box Position** kann die Gruppierung abgeschaltet oder der
 Breakpoint angepasst werden. Zulässig sind 320 bis 1024 Pixel; der Standard
-liegt bei 768 Pixeln.
+liegt bei 768 Pixeln. Ist die Gruppierung deaktiviert, werden die Chats nicht
+automatisch in Tabs zusammengefasst.
 
 ### Widgetchat
 
@@ -78,6 +80,28 @@ unter **Design → Widgets** in eine verfügbare Widget-Zone ein.
 Der **Dashboardchat** ist für Gespräche im Adminbereich gedacht. Aktiviere ihn
 nur für Rollen, die ihn tatsächlich benötigen, und kontrolliere die
 Moderator-Berechtigungen.
+
+## Teilnehmerliste und private Chats
+
+In den Darstellungseinstellungen des jeweiligen Chats kannst Du die
+Teilnehmerliste links, rechts, oberhalb oder unterhalb der Nachrichten
+platzieren oder ausschalten. Außerdem stehen Avatar, Name oder beide zusammen
+zur Auswahl. Die Avatarform lässt sich auf rund oder eckig einstellen.
+
+![Beispiel für die Einstellungen der Teilnehmerliste](images/admin-teilnehmerliste.png)
+
+Private Chats beginnen zwischen zwei angemeldeten Benutzern. In einem
+nicht privaten Chat können Moderatoren über die Aktion an einer Nachricht
+einen privaten Chat mit deren Verfasser starten. Die Aktion erscheint nicht
+für die eigene Nachricht und nicht in einem bereits privaten Chat.
+
+Unter **Frontendchat → Untere Ecke → Privater Chat** kannst Du Einladungen
+weiterer Personen in bestehende private Chats aktivieren. Wähle dort, ob PS-Community-Freunde,
+die Benutzersuche oder beides angeboten werden und wie Suchergebnisse
+beschriftet sind. Angemeldete Teilnehmer finden die Einladungsfunktion
+anschließend als Person-plus-Symbol in der Kopfzeile des privaten Chats.
+Die Freundesliste setzt PS Community mit verfügbarer Freundschaftsfunktion
+voraus.
 
 ## Globale Einstellungen und Moderation
 

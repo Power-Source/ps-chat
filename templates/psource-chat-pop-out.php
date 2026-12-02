@@ -94,7 +94,7 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 
 			/* Header optimizations */
 			body.psource-chat-pop-out div#psource-chat-box-<?php echo $safe_session_id ?> div.psource-chat-module-header {
-				padding: 10px;
+				padding: 0 10px;
 				background: #fff;
 				border-bottom: 1px solid #e1e1e1;
 				font-size: 16px;
@@ -108,8 +108,7 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 			}
 
 			/* Button optimizations */
-			body.psource-chat-pop-out .psource-chat-send-button,
-			body.psource-chat-pop-out button {
+			body.psource-chat-pop-out .psource-chat-send-button {
 				min-height: 44px; /* iOS touch target size */
 				font-size: 16px;
 				padding: 10px 16px;
@@ -125,12 +124,34 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 			}
 
 			/* Action menu optimizations */
-			body.psource-chat-pop-out .psource-chat-actions-menu {
-				font-size: 14px;
+			body.psource-chat-pop-out div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu {
+				display: flex;
+				align-items: center;
+				gap: 2px;
 			}
 
-			body.psource-chat-pop-out .psource-chat-actions-menu li {
-				margin: 5px 0;
+			body.psource-chat-pop-out div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu > li.psource-chat-action-item {
+				height: 20px;
+				line-height: 20px;
+				margin: 0;
+			}
+
+			body.psource-chat-pop-out div.psource-chat-box div.psource-chat-module-header ul.psource-chat-actions-menu > li.psource-chat-action-item > a {
+				display: inline-flex !important;
+				align-items: center;
+				justify-content: center;
+				width: 22px !important;
+				height: 20px !important;
+				margin: 0;
+				padding: 0 !important;
+			}
+
+			body.psource-chat-pop-out div.psource-chat-box div.psource-chat-module-header .psource-chat-icon-settings,
+			body.psource-chat-pop-out div.psource-chat-box div.psource-chat-module-header .psource-chat-icon-popin {
+				display: inline-block;
+				font-size: 16px;
+				line-height: 1;
+				padding: 0;
 			}
 
 			/* Mobile specific styles */
@@ -156,7 +177,7 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 
 				/* Mobile header */
 				body.psource-chat-pop-out div#psource-chat-box-<?php echo $safe_session_id ?> div.psource-chat-module-header {
-					padding: 15px;
+					padding: 0 10px;
 					font-size: 18px;
 				}
 
@@ -167,8 +188,7 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 				}
 
 				/* Mobile buttons */
-				body.psource-chat-pop-out .psource-chat-send-button,
-				body.psource-chat-pop-out button {
+				body.psource-chat-pop-out .psource-chat-send-button {
 					min-height: 50px;
 					font-size: 18px;
 					padding: 15px 20px;
@@ -180,14 +200,6 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 					min-height: 50px;
 					min-width: 50px;
 					padding: 15px;
-				}
-
-				/* Mobile action icons */
-				body.psource-chat-pop-out .psource-chat-icon-minimize,
-				body.psource-chat-pop-out .psource-chat-icon-maximize,
-				body.psource-chat-pop-out .psource-chat-icon-settings {
-					font-size: 20px;
-					padding: 10px;
 				}
 
 				/* Hide minimize/maximize on mobile (doesn't make sense in pop-out) */
@@ -251,18 +263,10 @@ if ( ( isset( $_GET['psource-chat-key'] ) ) && ( ! empty( $_GET['psource-chat-ke
 				display: none !important;
 			}
 
-			/* Pop-in Icon im Pop-out größer und touchfreundlich */
-			body.psource-chat-pop-out .psource-chat-icon-popin {
-				font-size: 24px !important;
-				padding: 10px !important;
-				line-height: 1;
-				display: inline-block;
-				vertical-align: middle;
-			}
 		</style>
 	</head>
 	<body class="psource-chat-pop-out">
-	<?php echo $psource_chat->process_chat_shortcode( $chat_session ); ?>
+	<?php echo $psource_chat->process_chat_shortcode( $chat_session, null, '', true ); ?>
 	<?php
 	$psource_chat->wp_footer();
 	?>

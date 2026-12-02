@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) | **English**
 
-[![Version](https://img.shields.io/badge/Version-1.1.6-2271b1?style=flat-square)](readme.txt)
+[![Version](https://img.shields.io/badge/Version-1.1.7-2271b1?style=flat-square)](readme.txt)
 ![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4?style=flat-square&logo=php&logoColor=white)
 ![WordPress](https://img.shields.io/badge/WordPress-up%20to%207.1.4-21759b?style=flat-square&logo=wordpress&logoColor=white)
 ![ClassicPress](https://img.shields.io/badge/ClassicPress-2.7.4-03768e?style=flat-square)
@@ -24,7 +24,7 @@ PS Chat offers several ways to provide chat on your website:
 * **Page and post chat** - topic-specific rooms directly within your content
 * **Chat widget** - chat in any available widget area
 * **BuddyPress group chat** - a dedicated chat for individual groups
-* **Private chats** - direct conversations between connected users
+* **Private chats** - direct conversations, optionally expanded with PS Community friends or user search
 
 You can run multiple chat instances at the same time, even on the same page.
 
@@ -42,6 +42,8 @@ with chat actions on the right.
 Under **Frontend Chat → Position**, you can disable mobile grouping
 (`mobile_chat_grouping`: `tabs` or `disabled`) or change the breakpoint
 (`mobile_chat_grouping_breakpoint`: 320–1024 pixels, default 768).
+When grouping is enabled, chats also use tabs above the breakpoint if they
+cannot fit side by side in the window.
 These defaults also apply to existing installations. If a network chat is
 displayed, its corresponding network chat settings apply.
 
