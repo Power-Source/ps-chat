@@ -46,7 +46,7 @@ $call = function ( $method, $path, $body = array(), $user = 0, $origin = null ) 
 $sessions_table = $wpdb->base_prefix . 'ps_chat_support_sessions';
 $messages_table = $wpdb->base_prefix . 'ps_chat_support_messages';
 $limits_table = $wpdb->base_prefix . 'ps_chat_support_limits';
-$test_address = 'ps-chat-test-' . wp_generate_password( 12, false );
+$test_address = '2001:db8::' . dechex( wp_rand( 1, 65535 ) ) . ':' . dechex( wp_rand( 0, 65535 ) );
 $_SERVER['REMOTE_ADDR'] = $test_address;
 $failure = null;
 try {

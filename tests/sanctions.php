@@ -1,0 +1,216 @@
+<?php
+/** Run with: php tests/sanctions.php */
+define( 'ABSPATH', __DIR__ . '/' );
+define( 'ARRAY_A', 'ARRAY_A' );
+
+class WP_Error {
+	public $code;
+	public function __construct( $code, $message = '' ) { $this->code = $code; }
+	public function get_error_message() { return $this->code; }
+}
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function __( $text, $domain = '' ) { return $text; }
+function add_action( $hook, $callback ) {}
+function get_site_option( $key ) { return '2'; }
+function get_current_blog_id() { return $GLOBALS['blog']; }
+function get_current_user_id() { return $GLOBALS['user']; }
+function is_user_logged_in() { return $GLOBALS['user'] > 0; }
+function current_user_can( $capability ) { return $GLOBALS['admin']; }
+function get_userdata( $user_id ) { return $user_id === 20 || $user_id === 30 ? (object) array( 'ID' => $user_id ) : false; }
+function wp_get_current_user() { return (object) array( 'roles' => $GLOBALS['roles'] ); }
+function psource_chat_is_moderator( $session ) { return $GLOBALS['moderator']; }
+function psource_chat_session_access( $session ) { return PSource_Chat_Sanctions::filter_session_access( true, $session ); }
+function wp_unslash( $value ) { return $value; }
+function sanitize_key( $value ) { return $value; }
+function sanitize_text_field( $value ) { return $value; }
+function sanitize_textarea_field( $value ) { return $value; }
+function absint( $value ) { return abs( (int) $value ); }
+function wp_verify_nonce( $nonce, $action ) { return $nonce === 'valid'; }
+function get_transient( $key ) { return isset( $GLOBALS['sessions'][ $key ] ) ? $GLOBALS['sessions'][ $key ] : false; }
+function wp_send_json( $data, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
+function wp_send_json_error( $data = null, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
+function wp_send_json_success() { throw new RuntimeException( 'success' ); }
+
+require dirname( __DIR__ ) . '/includes/class-psource-chat-sanctions.php';
+require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
+require dirname( __DIR__ ) . '/includes/class-psource-chat-ajax.php';
+
+class Sanction_Test_DB {
+	public $base_prefix = 'wp_';
+	public $users = 'wp_users';
+	public $last_error = '';
+	public $rows = array();
+	public $ip_rows = array();
+	public $args;
+	public $fail = false;
+	public function prepare( $query, ...$args ) { $this->args = $args; return $query; }
+	public function query( $query ) {
+		if ( $this->fail ) { $this->last_error = 'test failure'; return false; }
+		if ( strpos( $query, '(blog_id,user_id,ip_address,kind' ) !== false ) {
+			list( $blog, $ip, $kind, $read, $expires ) = $this->args;
+			$this->ip_rows[$blog][$ip] = array( 'kind' => $kind, 'read_denied' => $read, 'expires_at' => $expires );
+			return 1;
+		}
+		list( $blog, $user, $kind, $read, $expires, $actor, $updated, $reason ) = $this->args;
+		$this->rows[$blog][$user] = array( 'kind' => $kind, 'read_denied' => $read, 'expires_at' => $expires );
+		return 1;
+	}
+	public function get_row( $query, $format ) {
+		if ( $this->fail ) { $this->last_error = 'test failure'; return null; }
+		check_sanction( strpos( $query, 'expires_at=0 OR expires_at>%d' ) !== false, 'Restriction lookups must include permanent bans.' );
+		if ( strpos( $query, 'user_id=0 AND ip_address=' ) !== false ) {
+			list( $blog, $ip, $now ) = $this->args;
+			$row = isset( $this->ip_rows[$blog][$ip] ) ? $this->ip_rows[$blog][$ip] : null;
+			return $row && ( $row['expires_at'] === 0 || $row['expires_at'] > $now ) ? $row : null;
+		}
+		list( $blog, $user, $now ) = $this->args;
+		$row = isset( $this->rows[$blog][$user] ) ? $this->rows[$blog][$user] : null;
+		return $row && ( $row['expires_at'] === 0 || $row['expires_at'] > $now ) ? $row : null;
+	}
+	public function get_var( $query ) {
+		if ( strpos( $query, "user_type='public_user'" ) !== false ) {
+			return $this->args === array( 9, 1, 'room', 'page' ) ? '192.0.2.9' : null;
+		}
+		check_sanction( strpos( $query, "m.user_type='wordpress'" ) !== false, 'Target must be a WordPress author.' );
+		return in_array( $this->args, array(
+			array( 7, 1, 'room', 'page' ),
+			array( 7, 0, 'private-room', 'private' ),
+		), true ) ? 20 : null;
+	}
+}
+class Sanction_Test_Chat extends PSOURCE_Chat {
+	public function __construct() {}
+	public function chat_private_invite_get_participant( $chat_id, $user_id ) { return $GLOBALS['participant']; }
+	public function get_option( $key, $section = 'page' ) {
+		if ( $key === 'moderator_roles' ) return $GLOBALS['site_moderator_roles'];
+		if ( $key === 'allowed_ip_addresses' ) return $GLOBALS['allowed_ip_addresses'];
+		return array();
+	}
+}
+function check_sanction( $condition, $message ) {
+	if ( ! $condition ) throw new RuntimeException( $message );
+}
+function request_sanction( $chat, $expected ) {
+	try {
+		$chat->process_chat_actions();
+		throw new RuntimeException( 'No response' );
+	} catch ( RuntimeException $error ) {
+		check_sanction( $error->getMessage() === $expected, 'Expected ' . $expected . ', got ' . $error->getMessage() );
+	}
+}
+
+$GLOBALS['wpdb'] = new Sanction_Test_DB();
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+$GLOBALS['blog'] = 1;
+$GLOBALS['user'] = 30;
+$GLOBALS['admin'] = false;
+$GLOBALS['moderator'] = true;
+$GLOBALS['roles'] = array( 'subscriber' );
+$GLOBALS['site_moderator_roles'] = array( 'editor' );
+$GLOBALS['allowed_ip_addresses'] = array();
+$GLOBALS['participant'] = true;
+$session = array( 'id' => 'room', 'blog_id' => 1, 'session_type' => 'page' );
+$GLOBALS['sessions'] = array( 'chat-session-room-page' => $session );
+$chat = new Sanction_Test_Chat();
+$chat->ip_moderation_schema_ready = true;
+$GLOBALS['psource_chat'] = $chat;
+$private = array( 'id' => 'private-room', 'blog_id' => 0, 'session_type' => 'private' );
+check_sanction( ! PSource_Chat_Sanctions::can_moderate( $private ), 'A private host is not automatically a site moderator.' );
+$GLOBALS['roles'] = array( 'editor' );
+check_sanction( PSource_Chat_Sanctions::can_moderate( $private ), 'An accepted participant with a configured site moderator role can moderate.' );
+$GLOBALS['participant'] = false;
+check_sanction( ! PSource_Chat_Sanctions::can_moderate( $private ), 'A site moderator cannot moderate a private chat without participating.' );
+$GLOBALS['admin'] = true;
+check_sanction( ! PSource_Chat_Sanctions::can_moderate( $private ), 'An administrator must also be an accepted participant.' );
+$GLOBALS['participant'] = true;
+check_sanction( PSource_Chat_Sanctions::can_moderate( $private ), 'An administrator who participates can moderate.' );
+$GLOBALS['admin'] = false;
+$_POST = array(
+	'function' => 'chat_session_sanction_user', 'nonce' => 'valid',
+	'chat_id' => 'room', 'chat_session' => $session, 'message_id' => '7',
+	'kind' => 'ban', 'minutes' => '10', 'read_denied' => '1', 'reason' => 'test',
+	'user_id' => '30',
+);
+request_sanction( $chat, 'success' );
+check_sanction( isset( $GLOBALS['wpdb']->rows[1][20] ) && ! isset( $GLOBALS['wpdb']->rows[1][30] ), 'The target must be resolved from the message, not the request.' );
+$_POST['minutes'] = '0';
+request_sanction( $chat, 'success' );
+check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] === 0, 'A permanent ban can be created through the moderation endpoint.' );
+$_POST['kind'] = 'mute';
+request_sanction( $chat, 'HTTP 400' );
+$_POST['kind'] = 'ban';
+$_POST['minutes'] = '10';
+$GLOBALS['sessions']['chat-session-private-room-private'] = $private;
+$public_request = $_POST;
+$_POST['chat_id'] = 'private-room';
+$_POST['chat_session'] = $private;
+$GLOBALS['participant'] = false;
+request_sanction( $chat, 'HTTP 403' );
+$GLOBALS['participant'] = true;
+request_sanction( $chat, 'success' );
+$_POST = $public_request;
+$_POST['message_id'] = '9';
+request_sanction( $chat, 'success' );
+check_sanction( isset( $GLOBALS['wpdb']->ip_rows[1]['192.0.2.9'] ), 'Guest restrictions use the verified message IP.' );
+$GLOBALS['user'] = 0;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.9';
+check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && PSource_Chat_Sanctions::current_user_cannot_read(), 'The guest IP ban prevents writes and reads.' );
+$GLOBALS['allowed_ip_addresses'] = array( '192.0.2.9' );
+check_sanction( ! PSource_Chat_Sanctions::current_user_cannot_write() && ! PSource_Chat_Sanctions::current_user_cannot_read(), 'The IP allowlist overrides guest IP sanctions.' );
+$GLOBALS['allowed_ip_addresses'] = array();
+$GLOBALS['blog'] = 2;
+check_sanction( ! PSource_Chat_Sanctions::current_user_cannot_write(), 'Guest restrictions are isolated per website.' );
+$GLOBALS['blog'] = 1;
+$GLOBALS['wpdb']->ip_rows[1]['192.0.2.9']['expires_at'] = time() - 1;
+check_sanction( ! PSource_Chat_Sanctions::current_user_cannot_write(), 'Guest restrictions expire.' );
+$GLOBALS['user'] = 30;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+check_sanction( is_wp_error( PSource_Chat_Sanctions::save_ip( '192.0.2.30', 'ban', 5, true, '' ) ), 'The moderator cannot ban their own IP.' );
+$GLOBALS['allowed_ip_addresses'] = array( '192.0.2.9' );
+check_sanction( is_wp_error( PSource_Chat_Sanctions::save_ip( '192.0.2.9', 'mute', 5, false, '' ) ), 'Allowed IP addresses cannot be sanctioned.' );
+$GLOBALS['allowed_ip_addresses'] = array();
+$_POST = $public_request;
+$GLOBALS['user'] = 20;
+check_sanction( PSource_Chat_Sanctions::current_user_cannot_write(), 'An active ban prevents sending.' );
+check_sanction( ! psource_chat_session_access( $session ), 'A read ban denies access.' );
+$original_post = $_POST;
+$_POST = array( 'function' => 'chat_messages_update', 'nonce' => 'valid' );
+request_sanction( $chat, 'HTTP 403' );
+$validate = new ReflectionMethod( 'PSource_Chat_AJAX', 'validate_session' );
+$validate->setAccessible( true );
+check_sanction( ! $validate->invoke( null, 'room' ), 'A read ban must reject modern and lightweight polling before cache access.' );
+$_POST = $original_post;
+$GLOBALS['blog'] = 2;
+check_sanction( ! PSource_Chat_Sanctions::current_user_cannot_write() && psource_chat_session_access( $session ), 'Restrictions are isolated per website, including shared sessions.' );
+$GLOBALS['blog'] = 1;
+$GLOBALS['wpdb']->rows[1][20]['expires_at'] = time() - 1;
+check_sanction( ! PSource_Chat_Sanctions::current_user_cannot_write() && psource_chat_session_access( $session ), 'Expired restrictions no longer apply.' );
+$GLOBALS['user'] = 30;
+check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 30, 'mute', 5, false, '' ) ), 'Self-sanctions must be rejected.' );
+check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 20, 'mute', 0, false, '' ) ), 'A mute cannot use the permanent-ban duration.' );
+check_sanction( PSource_Chat_Sanctions::save( 20, 'ban', 0, false, '' ) === true && PSource_Chat_Sanctions::active( 20 )['expires_at'] === 0, 'A permanent account ban remains active without expiry.' );
+check_sanction( PSource_Chat_Sanctions::save_ip( '192.0.2.9', 'ban', 0, false, '' ) === true, 'A permanent guest IP ban can be stored.' );
+$_SERVER['REMOTE_ADDR'] = '192.0.2.9';
+check_sanction( PSource_Chat_Sanctions::active_ip()['expires_at'] === 0, 'A permanent IP ban remains active without expiry.' );
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+check_sanction( PSource_Chat_Sanctions::save( 20, 'mute', 5, true, '' ) === true, 'A mute can be stored.' );
+$GLOBALS['user'] = 20;
+check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && psource_chat_session_access( $session ), 'A mute blocks writes but not reads.' );
+$GLOBALS['wpdb']->fail = true;
+check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && ! psource_chat_session_access( $session ), 'Database errors must fail closed.' );
+$GLOBALS['wpdb']->fail = false;
+$GLOBALS['wpdb']->last_error = '';
+$GLOBALS['user'] = 30;
+$_POST['nonce'] = 'invalid';
+request_sanction( $chat, 'HTTP 200' );
+$_POST['nonce'] = 'valid';
+$GLOBALS['moderator'] = false;
+request_sanction( $chat, 'HTTP 403' );
+$GLOBALS['moderator'] = true;
+$_POST['message_id'] = '8';
+request_sanction( $chat, 'HTTP 400' );
+$_POST['message_id'] = '7';
+$_POST['chat_id'] = 'other';
+request_sanction( $chat, 'HTTP 403' );
+
+echo "Sanction checks passed.\n";

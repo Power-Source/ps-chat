@@ -30,16 +30,20 @@ include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-upload.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-ajax.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-privacy.php' );
+include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-sanctions.php' );
 
 
 
 // Lets get things started
 $psource_chat = new PSOURCE_Chat();
 PSource_Chat_Privacy::boot();
+PSource_Chat_Sanctions::boot();
 register_deactivation_hook( __FILE__, array( 'PSource_Chat_Privacy', 'deactivate' ) );
 
 if ( ! defined( 'PSOURCE_CHAT_SHORTINIT' ) || ! PSOURCE_CHAT_SHORTINIT ) {
 	include_once __DIR__ . '/includes/class-psource-chat-support.php';
 	PSource_Chat_Support::boot();
+	include_once __DIR__ . '/includes/class-psource-chat-reports.php';
+	PSource_Chat_Reports::boot();
 	register_deactivation_hook( __FILE__, array( 'PSource_Chat_Support', 'deactivate' ) );
 }

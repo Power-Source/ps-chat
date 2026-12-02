@@ -83,13 +83,13 @@ function psource_chat_is_moderator( $chat_session, $debug = false ) {
 	}
 
 	if ( $chat_session['session_type'] === "bp-group" ) {
-		if ( ( function_exists( 'groups_is_user_mod' ) )
-		     && ( function_exists( 'groups_is_user_admin' ) )
+		if ( ! empty( $chat_session['id'] ) && preg_match( '/^bp-group-([1-9][0-9]*)$/D', $chat_session['id'], $matches )
+		     && function_exists( 'groups_is_user_member' ) && function_exists( 'groups_is_user_mod' ) && function_exists( 'groups_is_user_admin' )
 		) {
-			if ( ( groups_is_user_mod( $bp->loggedin_user->id, $bp->groups->current_group->id ) )
-			     || ( groups_is_user_admin( $bp->loggedin_user->id, $bp->groups->current_group->id ) )
-			     || ( is_super_admin() )
-			) {
+			$user_id = get_current_user_id();
+			$group_id = (int) $matches[1];
+			if ( $user_id && groups_is_user_member( $user_id, $group_id )
+			     && ( groups_is_user_mod( $user_id, $group_id ) || groups_is_user_admin( $user_id, $group_id ) || is_super_admin() ) ) {
 				return true;
 			}
 		}

@@ -259,6 +259,9 @@ class PSource_Chat_Upload {
 		if ( ! self::is_current_request_authorized_for_session( $chat_session ) ) {
 			wp_send_json_error( 'Keine Berechtigung für diese Chat-Session' );
 		}
+		if ( ! psource_chat_session_access( $chat_session ) || PSource_Chat_Sanctions::current_user_cannot_write() ) {
+			wp_send_json_error( __( 'Du kannst in diesem Chat keine Dateien hochladen.', 'psource-chat' ), 403 );
+		}
 
 		// Datei prüfen
 		if ( ! isset( $_FILES['file'] ) || $_FILES['file']['error'] !== UPLOAD_ERR_OK ) {
@@ -686,7 +689,7 @@ class PSource_Chat_Upload {
 
 		$chat_session = self::get_chat_session( $file_data['session_id'] );
 		global $psource_chat;
-		if ( ! $chat_session || ! $psource_chat->chat_session_toolbar_feature_allowed( $chat_session, 'uploads' ) || ! self::is_current_request_authorized_for_session( $chat_session ) ) {
+		if ( ! $chat_session || ! psource_chat_session_access( $chat_session ) || ! $psource_chat->chat_session_toolbar_feature_allowed( $chat_session, 'uploads' ) || ! self::is_current_request_authorized_for_session( $chat_session ) ) {
 			wp_die( 'Keine Berechtigung für diese Datei' );
 		}
 		

@@ -224,6 +224,9 @@ class PSource_Chat_Support {
 				return $origin;
 			}
 		}
+		if ( class_exists( 'PSource_Chat_Sanctions' ) && PSource_Chat_Sanctions::current_user_cannot_read() ) {
+			return self::error( 'restricted', __( 'Dein Chat-Lesezugriff ist gesperrt.', 'psource-chat' ), 403 );
+		}
 		$guest = self::guest();
 		return is_wp_error( $guest ) ? $guest : ( $guest ? true : self::error( 'expired', __( 'Die Support-Sitzung ist abgelaufen. Bitte eine neue Anfrage starten.', 'psource-chat' ), 401 ) );
 	}
@@ -279,7 +282,7 @@ class PSource_Chat_Support {
 		);
 	}
 
-	private static function rate_limit( $key, $maximum, $seconds ) {
+	public static function rate_limit( $key, $maximum, $seconds ) {
 		global $wpdb;
 		$now = time();
 		$rate_key = hash_hmac( 'sha256', get_current_network_id() . ':' . $key . ':' . floor( $now / $seconds ), wp_salt( 'nonce' ) );
@@ -314,6 +317,9 @@ class PSource_Chat_Support {
 
 	public static function start( $request ) {
 		global $wpdb;
+		if ( class_exists( 'PSource_Chat_Sanctions' ) && ( PSource_Chat_Sanctions::current_user_cannot_read() || PSource_Chat_Sanctions::current_user_cannot_write() ) ) {
+			return self::error( 'restricted', __( 'Du kannst zurzeit keine Chatnachrichten senden.', 'psource-chat' ), 403 );
+		}
 		$context = self::context();
 		if ( is_wp_error( $context ) ) {
 			return $context;
@@ -495,6 +501,9 @@ class PSource_Chat_Support {
 	}
 
 	public static function guest_message( $request ) {
+		if ( class_exists( 'PSource_Chat_Sanctions' ) && PSource_Chat_Sanctions::current_user_cannot_write() ) {
+			return self::error( 'restricted', __( 'Du kannst zurzeit keine Chatnachrichten senden.', 'psource-chat' ), 403 );
+		}
 		$row = self::guest();
 		if ( is_wp_error( $row ) || ! $row ) {
 			return self::payload( $row );

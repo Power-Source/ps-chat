@@ -5,6 +5,7 @@
 define( 'ABSPATH', __DIR__ . '/' );
 function __( $text, $domain = '' ) { return $text; }
 function esc_attr__( $text, $domain = '' ) { return esc_attr( $text ); }
+function esc_html__( $text, $domain = '' ) { return esc_html( $text ); }
 function esc_attr( $text ) { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_html( $text ) { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $url ) { return $url; }
@@ -40,11 +41,22 @@ $row = (object) array(
 	'avatar' => '',
 	'name' => 'Mitglied',
 	'auth_hash' => 'test-hash',
+	'user_type' => 'wordpress',
 	'ip_address' => '',
 	'timestamp' => '2026-01-01 12:00:00',
 );
-if ( strpos( $chat->chat_session_build_row( clone $row, $session ), 'psource-chat-user-invite' ) === false ) {
+$html = $chat->chat_session_build_row( clone $row, $session );
+if ( strpos( $html, 'psource-chat-user-invite' ) === false ) {
 	throw new RuntimeException( 'Normal chats must offer the quick private chat action.' );
+}
+if ( ! preg_match( '/<header class="psource-chat-row-header">.*<ul class="psource-chat-row-footer">.*<\/ul><\/header><section class="psource-chat-row-content">/s', $html ) ) {
+	throw new RuntimeException( 'Message actions must be in the header, before the message content.' );
+}
+if ( strpos( $html, 'aria-label="Nachricht ausblenden"' ) === false || strpos( $html, 'psource-chat-icon-strike' ) === false ) {
+	throw new RuntimeException( 'The visibility action must have an accessible label and an icon for its state.' );
+}
+if ( strpos( $html, 'aria-label="Bannoptionen"' ) === false || strpos( $html, 'data-duration="temporary"' ) === false || strpos( $html, 'data-duration="permanent"' ) === false ) {
+	throw new RuntimeException( 'The ban menu must offer temporary and permanent bans.' );
 }
 $session['session_type'] = 'private';
 if ( strpos( $chat->chat_session_build_row( clone $row, $session ), 'psource-chat-user-invite' ) !== false ) {

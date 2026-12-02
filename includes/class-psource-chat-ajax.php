@@ -179,6 +179,13 @@ class PSource_Chat_AJAX {
 		if ( is_wp_error( $messages ) ) {
 			return $messages;
 		}
+		$chat_session = self::resolve_chat_session( $session_id );
+		if ( $chat_session && method_exists( $psource_chat, 'chat_session_update_global_log' ) ) {
+			$messages['global'] = $psource_chat->chat_session_update_global_log( $chat_session );
+		}
+		if ( $chat_session && method_exists( $psource_chat, 'chat_session_update_meta_log' ) ) {
+			$messages['meta'] = $psource_chat->chat_session_update_meta_log( $chat_session );
+		}
 
 		return rest_ensure_response( array(
 			'success' => true,
@@ -388,12 +395,6 @@ class PSource_Chat_AJAX {
 	private static function get_messages_optimized( $session_id, $last_id = 0 ) {
 		global $psource_chat;
 
-		$cache_key = 'chat_messages_' . md5( $session_id . '|' . $last_id );
-		$cached    = self::get_cached( $cache_key );
-		if ( null !== $cached ) {
-			return $cached;
-		}
-
 		$chat_session = self::resolve_chat_session( $session_id );
 		if ( empty( $chat_session ) ) {
 			return new WP_Error( 'invalid_session', __( 'Invalid chat session.', 'psource-chat' ) );
@@ -405,6 +406,12 @@ class PSource_Chat_AJAX {
 		if ( method_exists( $psource_chat, 'chat_session_users_update_polltime' ) ) {
 			$chat_session['ip_address'] = self::get_request_ip();
 			$psource_chat->chat_session_users_update_polltime( $chat_session );
+		}
+
+		$cache_key = 'chat_messages_' . md5( $session_id . '|' . $last_id );
+		$cached    = self::get_cached( $cache_key );
+		if ( null !== $cached ) {
+			return $cached;
 		}
 
 		if ( ! method_exists( $psource_chat, 'chat_session_get_message_new' ) || ! method_exists( $psource_chat, 'chat_session_build_row' ) ) {
@@ -476,6 +483,9 @@ class PSource_Chat_AJAX {
 	private static function validate_session( $session_id ) {
 		global $wpdb, $psource_chat;
 
+		if ( class_exists( 'PSource_Chat_Sanctions' ) && PSource_Chat_Sanctions::current_user_cannot_read() ) {
+			return false;
+		}
 		if ( empty( $session_id ) ) {
 			return false;
 		}
@@ -510,6 +520,7 @@ class PSource_Chat_AJAX {
 	 * Legacy AJAX handlers for backward compatibility
 	 */
 	private static function ajax_get_messages() {
+		global $psource_chat;
 		$session_id = sanitize_text_field( $_REQUEST['session_id'] ?? '' );
 		$last_id = intval( $_REQUEST['last_id'] ?? 0 );
 
@@ -517,6 +528,13 @@ class PSource_Chat_AJAX {
 
 		if ( is_wp_error( $messages ) ) {
 			wp_send_json_error( $messages->get_error_message() );
+		}
+		$chat_session = self::resolve_chat_session( $session_id );
+		if ( $chat_session && method_exists( $psource_chat, 'chat_session_update_global_log' ) ) {
+			$messages['global'] = $psource_chat->chat_session_update_global_log( $chat_session );
+		}
+		if ( $chat_session && method_exists( $psource_chat, 'chat_session_update_meta_log' ) ) {
+			$messages['meta'] = $psource_chat->chat_session_update_meta_log( $chat_session );
 		}
 
 		wp_send_json_success( $messages );
@@ -591,17 +609,22 @@ class PSource_Chat_AJAX {
 	private static function send_message_compat( $session_id, $message ) {
 		global $psource_chat;
 
+		$chat_session = self::resolve_chat_session( $session_id );
+		if ( empty( $chat_session ) ) {
+			return new WP_Error( 'invalid_session', __( 'Invalid chat session.', 'psource-chat' ) );
+		}
+		if ( method_exists( $psource_chat, 'chat_session_current_ip_blocked' ) && $psource_chat->chat_session_current_ip_blocked( $chat_session ) ) {
+			return new WP_Error( 'ip_blocked', __( 'Du kannst in diesem Chat keine Nachrichten senden, da deine IP-Adresse gesperrt ist.', 'psource-chat' ), array( 'status' => 403 ) );
+		}
+		if ( method_exists( $psource_chat, 'chat_session_current_user_blocked' ) && $psource_chat->chat_session_current_user_blocked( $chat_session ) ) {
+			return new WP_Error( 'user_blocked', __( 'Du kannst keine Nachrichten senden: Dein Konto ist gesperrt oder die Sperrprüfung ist nicht verfügbar.', 'psource-chat' ), array( 'status' => 403 ) );
+		}
 		if ( method_exists( $psource_chat, 'send_message' ) ) {
 			return $psource_chat->send_message( $session_id, $message );
 		}
 
 		if ( ! method_exists( $psource_chat, 'chat_session_send_message' ) ) {
 			return new WP_Error( 'method_missing', __( 'Message endpoint unavailable.', 'psource-chat' ) );
-		}
-
-		$chat_session = self::resolve_chat_session( $session_id );
-		if ( empty( $chat_session ) ) {
-			return new WP_Error( 'invalid_session', __( 'Invalid chat session.', 'psource-chat' ) );
 		}
 
 		$message = wp_kses_post( $message );
@@ -639,7 +662,7 @@ class PSource_Chat_AJAX {
 			$fallback_session['session_type'] = 'site';
 			$fallback_session['blog_id']      = get_current_blog_id();
 
-			return $fallback_session;
+			return psource_chat_session_access( $fallback_session ) ? $fallback_session : false;
 		}
 
 		return false;

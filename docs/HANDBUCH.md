@@ -147,6 +147,132 @@ Lege Moderator-Rollen sparsam fest. Moderatoren können Nachrichten und
 Sitzungen verwalten; diese Berechtigung sollte nur vertrauenswürdigen Personen
 erteilt werden.
 
+Die Aktionen stehen kompakt rechts im Kopf der jeweiligen Nachricht. Die
+Symbole besitzen beschreibende Tooltips; das Auge blendet die Nachricht aus
+oder wieder ein.
+
+### Stummschalten und Bannen
+
+Administratoren und Chat-Moderatoren sehen bei Nachrichten anderer
+Mitglieder und geeigneter Gastnachrichten die Aktionen **Stummschalten** und **Bannen** in der
+Moderationsleiste. Die Aktionen sind nicht an eigenen Nachrichten sichtbar.
+Gib die Dauer in Minuten und optional einen internen Grund an. Beim Bann
+öffnet das Schild ein Menü für zeitlich begrenzte oder dauerhafte Sperren.
+Zusätzlich entscheidest Du, ob der Lesezugriff gesperrt wird. Eine dauerhafte
+Sperre bleibt bis zur manuellen
+Aufhebung in **Chat-Sperren** aktiv. Stummschaltungen benötigen eine
+positive Dauer. In der Sperrverwaltung und auf der Meldungsseite steht die
+Dauer `0` für einen dauerhaften Bann.
+
+Stummgeschaltete und gebannte Konten können während der Laufzeit keine
+Chatnachrichten oder Einladungen senden und keine Dateien hochladen. Ein Bann
+mit Lesesperre verhindert zusätzlich den Zugriff auf Chat-Sitzungen und
+Dateidownloads. Die Sperre gilt für das angemeldete WordPress-Konto; öffentliche
+Chats können gegebenenfalls nach dem Abmelden weiterhin als Gast erreichbar
+sein. Bei Gästen gilt die zeitlich begrenzte Maßnahme stattdessen für die
+serverseitig erfasste IP-Adresse und kann auch andere Personen am selben
+Anschluss betreffen. Nur Nachrichten mit überprüft gespeicherter IP-Adresse
+ermöglichen diese Aktion. Die eigene IP und Adressen auf der IP-Ausnahmeliste
+können nicht so gesperrt werden. In privaten Chats stehen die Aktionen nur
+angenommenen Teilnehmern zur Verfügung, die zusätzlich Administrator sind
+oder eine im Frontendchat konfigurierte Moderator-Rolle besitzen. Die Rolle
+als Gastgeber allein verleiht keine websiteweiten Moderationsrechte.
+
+Unter **PS-Chat → Chat-Sperren** können Administratoren Maßnahmen anhand
+einer Benutzer-ID eintragen und aufheben. Abgelaufene Einträge bleiben zur
+Nachvollziehbarkeit in der Liste, sind aber nicht mehr wirksam. Gelöschte
+WordPress-Konten sind entsprechend gekennzeichnet. Die Liste löscht selbst
+keine Benutzerkonten. Ein Link führt von dort zu den bestehenden IP- und
+E-Mail-Sperrlisten. Berechtigte Netzwerkadministratoren können ein noch
+vorhandenes Konto aus der Liste in der Netzwerk-Benutzerverwaltung öffnen und
+dort die WordPress-Löschfunktion verwenden. Beachte deren Warnungen und
+Bestätigungsschritte: Eine Netzwerklöschung kann auch Inhalte des Kontos auf
+anderen Websites entfernen.
+
+![Verwaltung der Chat-Sperren](images/admin-chat-sperren.png)
+
+Die Sperren gelten pro Website, auch wenn derselbe Netzwerk-Chat auf mehreren
+Websites erscheint. Sie gelten auch beim Lesen und Schreiben im separaten
+privaten Supportchat.
+
+### IP-Sperren
+
+Aktiviere IP-Sperren global und zusätzlich in den Einstellungen des
+betreffenden Chats. Moderatoren können dann über **IP-Sperre** an einer
+Nachricht die zugehörige Adresse sperren oder entsperren. Die Sperrliste gilt
+für alle Chats dieser Website, in denen IP-Sperren aktiviert sind; private
+Chats und Moderatoren sind ausgenommen. Gesperrte Personen können dort keine
+Nachrichten senden. Eine IP-Adresse kann von mehreren Personen gemeinsam
+genutzt werden.
+
+Unter **PS-Chat → Allgemein → Blockiere IP/User** enthält die
+**IP-Ausnahmeliste** einzelne IPv4- oder IPv6-Adressen, die trotz Eintrags in
+der IP-Sperrliste nicht gesperrt werden. Das gilt auch für zeitlich begrenzte
+Gastmaßnahmen. Eine neue IP-Sperre für eine solche Adresse wird abgelehnt.
+Die Ausnahme gilt nur für IP-Sperren, nicht für
+Kontosperren; sie kann alle Personen an einer gemeinsam genutzten Adresse
+betreffen. Bereiche und Muster werden nicht unterstützt.
+
+PS Chat verwendet die vom Webserver als `REMOTE_ADDR` bereitgestellte Adresse
+und vertraut keinen vom Browser gesendeten Weiterleitungsheadern. Hinter einem
+Reverse-Proxy muss der Webserver die echte Clientadresse ausschließlich von
+vertrauenswürdigen Proxys übernehmen; andernfalls kann eine Sperre viele
+Besucher gleichzeitig treffen. Nachrichten, die vor der Absicherung
+gespeichert wurden, bieten keine IP-Sperraktion an: Bei ihnen lässt sich die
+Herkunft der Adresse nicht zuverlässig nachweisen. Bereits eingetragene
+IP-Sperren bleiben bestehen und können in den Einstellungen überprüft oder
+entfernt werden. Für die einmalige Datenbankerweiterung benötigt PS Chat
+`ALTER TABLE`-Rechte. Schlägt sie fehl, sind IP-Sperraktionen an Nachrichten
+deaktiviert und Administratoren erhalten einen Hinweis.
+
+### Bisherige Benutzersperrliste
+
+Die globale Liste enthält E-Mail-Adressen und gilt für Chats der jeweiligen
+Website. Angemeldete Benutzer werden anhand der E-Mail-Adresse ihres
+WordPress-Kontos beim Senden geprüft; Moderatoren sind ausgenommen. Bei Gästen
+ist die angegebene E-Mail-Adresse nicht verifiziert und kann geändert werden.
+Die Liste ist deshalb keine zuverlässige Kontosperre für Gäste. Sie bietet
+weder einen Ablaufzeitpunkt noch eine Sperre des Lesezugriffs.
+
+### Multisite
+
+Bei einer Netzwerkinstallation verwenden die Chats gemeinsame Datenbanktabellen.
+Normale Chats sind über die Website-ID getrennt; der optionale Netzwerk-Chat
+und private Mitglieder-Chats verwenden dagegen websiteübergreifende Sitzungen.
+Der Netzwerk-Chat wird in der Netzwerkverwaltung eingerichtet und kann auf
+mehreren Websites angezeigt werden. Das Ausblenden einer seiner Nachrichten
+betrifft den gemeinsamen Chat und damit alle Websites, auf denen er erscheint.
+
+Die allgemeinen Chat-Einstellungen und bisherigen IP- und Benutzersperrlisten
+werden im normalen Website-Kontext pro Website verwaltet. Die bisherige
+E-Mail-Sperrliste ist von der zeitlich begrenzten Sperrverwaltung getrennt.
+
+### Support-Meldungen
+
+Unter **PS-Chat → Allgemein → Support-Meldungen** können Administratoren
+Meldungen aktivieren, eine vorhandene PS-Support-Kategorie auswählen und die
+Meldegründe zeilenweise festlegen. PS Support muss aktiv sein. Die Einstellung
+gilt für die gesamte Website und übersteuert die einzelnen Chats.
+
+Angemeldete Teilnehmer können Nachrichten anderer Personen über **Melden**
+an PS Support übergeben. PS Chat erstellt ein Ticket für das meldende Konto.
+Mehrfache Meldungen derselben Nachricht durch dasselbe Konto werden verhindert;
+außerdem sind höchstens fünf Meldungen pro Stunde und Konto möglich.
+
+Eine interne Ticketnotiz verlinkt auf den geschützten Meldekontext. Dort sieht
+der Support die gemeldete Nachricht und jeweils bis zu 20 zum Meldezeitpunkt
+bereits vorhandene Nachrichten davor und danach sowie verfügbare Profil- und
+Chatlinks. Der Verlauf wird nicht als Text in die Ticketnotiz oder öffentliche
+Ticketnachricht geschrieben. Er bleibt als Ticket-Metadatum gespeichert, bis
+das Ticket gelöscht wird; die Löschung entfernt auch den Meldekontext.
+
+Supportmitarbeiter benötigen für **Ausblenden**, **Stummschalten** und
+**Bannen** zusätzlich Administratorrechte oder eine im Frontendchat
+konfigurierte Moderator-Rolle auf der betreffenden Website. Gastmaßnahmen
+gelten für die überprüfte IP-Adresse und können weitere Personen betreffen.
+Ausgeblendete Nachrichten gemeinsamer Netzwerk- und Privat-Chats sind für alle
+beteiligten Websites ausgeblendet; Sperren gelten weiterhin pro Website.
+
 ## Dateien, Medien und Emojis
 
 PS Chat kann Link-Vorschauen, Bilder, YouTube-Inhalte, Emojis und optionale

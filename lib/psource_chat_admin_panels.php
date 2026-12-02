@@ -386,6 +386,7 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 								<li id="psource_chat_blocked_ip_addresses_tab">
 									<a href="#psource_chat_blocked_ip_addresses_panel"><span><?php
 											_e( 'Blockiere IP/User', 'psource-chat' ); ?></span></a></li>
+								<li id="psource_chat_reports_tab"><a href="#psource_chat_reports_panel"><span><?php esc_html_e( 'Support-Meldungen', 'psource-chat' ); ?></span></a></li>
 								<li id="psource_chat_blocked_words_tab">
 									<a href="#psource_chat_blocked_words_panel"><span><?php
 											_e( 'Blockierte Wörter', 'psource-chat' ); ?></span></a></li>
@@ -415,6 +416,9 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 							<div id="psource_chat_blocked_ip_addresses_panel" class="chat_panel">
 								<?php psource_chat_form_section_blocked_ip_addresses_global( $form_section ); ?>
 								<?php psource_chat_form_section_block_users_global( 'global' ); ?>
+							</div>
+							<div id="psource_chat_reports_panel" class="chat_panel">
+								<?php psource_chat_form_section_reports(); ?>
 							</div>
 							<div id="psource_chat_blocked_words_panel" class="chat_panel">
 								<?php psource_chat_form_section_blocked_words_global( 'banned' ); ?>

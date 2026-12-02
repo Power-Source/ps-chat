@@ -1785,7 +1785,7 @@ function psource_chat_form_section_block_users_global( $form_section = 'global' 
 				<td class="chat-label-column chat-label-column-top">
 					<label for="chat_blocked_users"><?php _e( 'Benutzer (nur E-Mail-Adresse)', 'psource-chat' ); ?></label>
 
-					<p class="description"><?php _e( 'Eine Benutzer-E-Mail pro Zeile. Muster oder Bereiche werden nicht unterstützt. Wirkt sich nur auf öffentliche Benutzer aus.', 'psource-chat' ); ?></p>
+					<p class="description"><?php _e( 'Eine Benutzer-E-Mail pro Zeile. Muster oder Bereiche werden nicht unterstützt. Die Liste gilt für angemeldete Konten und öffentliche Gäste; Moderatoren sind ausgenommen. Gast-E-Mail-Adressen sind nicht verifiziert.', 'psource-chat' ); ?></p>
 				</td>
 				<td class="chat-value-column">
 
@@ -1993,9 +1993,62 @@ function psource_chat_form_section_blocked_ip_addresses_global( $form_section = 
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'blocked_ip_addresses', 'tip' ); ?></td>
 			</tr>
+			<tr>
+				<td class="chat-label-column chat-label-column-top">
+					<label for="chat_allowed_ip_addresses"><?php esc_html_e( 'IP-Ausnahmeliste', 'psource-chat' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Eine einzelne IPv4- oder IPv6-Adresse pro Zeile. Diese Adressen sind von IP-Sperren ausgenommen; Kontosperren gelten weiterhin. Eine Adresse kann mehrere Personen betreffen.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-value-column">
+					<textarea id="chat_allowed_ip_addresses" name="chat[allowed_ip_addresses]" cols="40" rows="8"><?php
+						$allowed_ip_addresses = $psource_chat->get_option( 'allowed_ip_addresses', $form_section );
+						if ( is_array( $allowed_ip_addresses ) ) {
+							echo esc_textarea( implode( "\n", $allowed_ip_addresses ) );
+						}
+					?></textarea>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
 		</table>
 	</fieldset>
 <?php
+}
+
+function psource_chat_form_section_reports() {
+	global $psource_chat;
+	$categories = class_exists( 'PSource_Chat_Reports' ) ? PSource_Chat_Reports::categories() : array();
+	$selected = $psource_chat->get_option( 'reports_category', 'global' );
+	$reasons = $psource_chat->get_option( 'reports_reasons', 'global' );
+	?>
+	<fieldset>
+		<legend><?php esc_html_e( 'Support-Meldungen', 'psource-chat' ); ?></legend>
+		<?php if ( ! function_exists( 'psource_support_insert_ticket' ) ) : ?>
+			<p><?php esc_html_e( 'Für Meldungen muss PS Support aktiv sein.', 'psource-chat' ); ?></p>
+		<?php endif; ?>
+		<table border="0" cellpadding="4" cellspacing="0">
+			<tr>
+				<td class="chat-label-column"><label for="chat_reports_enabled"><?php esc_html_e( 'Meldungen aktivieren', 'psource-chat' ); ?></label></td>
+				<td class="chat-value-column"><select id="chat_reports_enabled" name="chat[reports_enabled]">
+					<option value="disabled" <?php selected( $psource_chat->get_option( 'reports_enabled', 'global' ), 'disabled' ); ?>><?php esc_html_e( 'Deaktiviert', 'psource-chat' ); ?></option>
+					<option value="enabled" <?php selected( $psource_chat->get_option( 'reports_enabled', 'global' ), 'enabled' ); ?>><?php esc_html_e( 'Aktiviert', 'psource-chat' ); ?></option>
+				</select></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column"><label for="chat_reports_category"><?php esc_html_e( 'Support-Kategorie', 'psource-chat' ); ?></label></td>
+				<td class="chat-value-column"><select id="chat_reports_category" name="chat[reports_category]">
+					<option value=""><?php esc_html_e( 'Bitte auswählen', 'psource-chat' ); ?></option>
+					<?php foreach ( $categories as $value => $label ) : ?>
+						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $selected, $value ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select></td>
+			</tr>
+			<tr>
+				<td class="chat-label-column chat-label-column-top"><label for="chat_reports_reasons"><?php esc_html_e( 'Meldegründe', 'psource-chat' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Ein Grund pro Zeile.', 'psource-chat' ); ?></p></td>
+				<td class="chat-value-column"><textarea id="chat_reports_reasons" name="chat[reports_reasons]" cols="40" rows="6"><?php echo esc_textarea( is_array( $reasons ) ? implode( "\n", $reasons ) : '' ); ?></textarea></td>
+			</tr>
+		</table>
+	</fieldset>
+	<?php
 }
 
 function psource_chat_form_section_blocked_ip_addresses( $form_section = 'page' ) {
