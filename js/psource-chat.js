@@ -593,6 +593,9 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                             if (reply_data['sessions'] != undefined) {
                                 for (var chat_id in reply_data['sessions']) {
                                     var chat_reply_data = reply_data['sessions'][chat_id];
+                                    if (chat_reply_data['users_list_position'] !== undefined && psource_chat.settings.sessions[chat_id]) {
+                                        psource_chat.settings.sessions[chat_id].users_list_position = chat_reply_data['users_list_position'];
+                                    }
                                     if (chat_reply_data['html'] != undefined) {
                                         jQuery('div#psource-chat-box-' + chat_id).html(chat_reply_data['html']);
                                     }
@@ -2280,6 +2283,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
     },
     chat_session_admin_row_actions: function (chat_id) {
 
+        psource_chat.chat_session_friendship_actions(chat_id);
+
         if (psource_chat.settings['auth']['auth_hash'] != undefined) {
             jQuery('div#psource-chat-box-' + chat_id + '.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-user-invite a[rel="' + psource_chat.settings['auth']['auth_hash'] + '"]').each(function () {
                 jQuery(this).parents('li.psource-chat-user-invite').hide();
@@ -2417,6 +2422,86 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 });
             }
             return false;
+        });
+    },
+    chat_session_friendship_actions: function (chat_id) {
+        var session = psource_chat.chat_session_get_session_by_id(chat_id);
+        if (!session || session.moderator !== 'yes' || session.session_type === 'private') return;
+
+        var $box = jQuery('#psource-chat-box-' + chat_id);
+        var $items = $box.find('.psource-chat-friendship-action').filter(function () {
+            return !jQuery(this).data('friendshipRequested');
+        }).slice(0, 50);
+        if (!$items.length) return;
+        var ids = [];
+        $items.each(function () {
+            var $item = jQuery(this);
+            $item.data('friendshipRequested', true);
+            ids.push($item.attr('data-message-id'));
+        });
+        var settings = psource_chat_localized.settings;
+        jQuery.ajax({
+            type: 'POST',
+            url: settings.ajax_url,
+            dataType: 'json',
+            data: {
+                action: 'chatProcess',
+                function: 'chat_session_friendship_status',
+                nonce: settings.nonce,
+                chat_id: chat_id,
+                chat_session: session,
+                message_ids: ids
+            }
+        }).done(function (reply) {
+            if (!reply || !reply.success || !reply.data) {
+                window.alert(reply && reply.data && reply.data.message ? reply.data.message : settings.friendship.error);
+                return;
+            }
+            $items.each(function () {
+                var $item = jQuery(this);
+                var info = reply.data[$item.attr('data-message-id')];
+                if (!info) return;
+                var $button = $item.find('button');
+                $button.empty();
+                if (info.state === 'add') {
+                    $button.append('<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="7" r="3.5"></circle><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20M19 10v7m-3.5-3.5h7"></path></svg>');
+                } else {
+                    $button.text(info.state === 'friend' ? '✓' : '…');
+                }
+                $button.off('click').prop('disabled', false)
+                    .attr({title: info.label, 'aria-label': info.label, 'aria-disabled': info.state !== 'add' ? 'true' : 'false'});
+                $item.show();
+                if (info.state === 'add') {
+                    $button.on('click', function () {
+                        $button.prop('disabled', true);
+                        jQuery.ajax({
+                            type: 'POST',
+                            url: settings.ajax_url,
+                            dataType: 'text',
+                            data: {
+                                action: 'cpc_friends_add',
+                                security: settings.friendship.nonce,
+                                user_id: info.user_id
+                            }
+                        }).done(function (response) {
+                            if (!/^[1-9][0-9]*$/.test(response.trim())) {
+                                $button.prop('disabled', false);
+                                window.alert(settings.friendship.send_error);
+                                return;
+                            }
+                            $box.find('.psource-chat-friendship-action').removeData('friendshipRequested');
+                            psource_chat.chat_session_friendship_actions(chat_id);
+                        }).fail(function () {
+                            $button.prop('disabled', false);
+                            window.alert(settings.friendship.send_error);
+                        });
+                    });
+                }
+            });
+            psource_chat.chat_session_friendship_actions(chat_id);
+        }).fail(function (xhr) {
+            var message = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message;
+            window.alert(message || settings.friendship.error);
         });
     },
     // Process Deleted Rows from AJAX meta information

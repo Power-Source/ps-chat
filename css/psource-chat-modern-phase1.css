@@ -342,6 +342,33 @@ div.psource-chat-box.psource-chat-box-moderator div.psource-chat-module-messages
   float: none;
 }
 
+div.psource-chat-box .psource-chat-friendship-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8rem;
+  min-height: 1.5rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--psource-color-border);
+  border-radius: var(--psource-border-radius-sm);
+  background: transparent;
+  color: var(--psource-color-text-secondary);
+  line-height: 1;
+}
+
+div.psource-chat-box .psource-chat-friendship-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+div.psource-chat-box .psource-chat-friendship-button:disabled,
+div.psource-chat-box .psource-chat-friendship-button[aria-disabled="true"] {
+  opacity: 0.75;
+}
+
 div.psource-chat-box.psource-chat-box-moderator div.psource-chat-module-messages-list div.psource-chat-row ul.psource-chat-row-footer li.psource-chat-admin-actions-item a span.action {
   display: inline-flex;
   align-items: center;

@@ -90,6 +90,23 @@ zur Auswahl. Die Avatarform lässt sich auf rund oder eckig einstellen.
 
 ![Beispiel für die Einstellungen der Teilnehmerliste](images/admin-teilnehmerliste.png)
 
+### Sichtbarkeit nach Rollen
+
+Unter **Benutzerliste → Benutzerliste anzeigen für** ist zunächst
+**Alle Chat-Teilnehmer** ausgewählt. Mit **Ausgewählte Rollen und Gäste**
+beschränkst Du die Anzeige auf die angekreuzten Gruppen. Ohne Auswahl sieht
+niemand die Liste; die Position **Benutzerliste nicht anzeigen** schaltet sie
+unabhängig davon für alle aus.
+
+![Rollenauswahl für die Teilnehmerliste](images/admin-sichtbarkeit-teilnehmerliste.png)
+
+Die Einstellung steuert nur die Darstellung der Liste. Teilnehmerdaten
+werden weiterhin für andere Chatfunktionen übertragen; Namen können
+beispielsweise in Nachrichten und privaten Chattiteln erscheinen. Sie ist
+deshalb keine Datenschutz- oder Zugriffssperre.
+
+### Private Chats und Einladungen
+
 Private Chats beginnen zwischen zwei angemeldeten Benutzern. In einem
 nicht privaten Chat können Moderatoren über die Aktion an einer Nachricht
 einen privaten Chat mit deren Verfasser starten. Die Aktion erscheint nicht
@@ -102,6 +119,19 @@ beschriftet sind. Angemeldete Teilnehmer finden die Einladungsfunktion
 anschließend als Person-plus-Symbol in der Kopfzeile des privaten Chats.
 Die Freundesliste setzt PS Community mit verfügbarer Freundschaftsfunktion
 voraus.
+
+### Freundschaft über die Moderationsleiste
+
+Wenn PS Community mit Freundschaften aktiv ist, sehen Moderatoren an
+Nachrichten anderer angemeldeter Mitglieder ein Freundschaftssymbol:
+
+![Symbol zum Senden einer Freundschaftsanfrage](images/moderationsleiste-freundschaft.png)
+
+Ein Klick sendet eine Anfrage über PS Community. Bei bestehender Freundschaft
+erscheint ein Häkchen, bei einer ausstehenden Anfrage drei Punkte. Der
+Tooltip verwendet die in PS Community eingestellten Bezeichnungen. Eigene
+Nachrichten und beidseitig blockierte Beziehungen erhalten keine Aktion.
+Eingehende Anfragen beantwortest Du in PS Community.
 
 ## Globale Einstellungen und Moderation
 

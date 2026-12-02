@@ -20,6 +20,7 @@ class Moderation_Session_Test extends PSOURCE_Chat {
 	public $received_session;
 	public function __construct() {}
 	public function chat_session_moderate_user() { $this->received_session = $_POST['chat_session']; }
+	public function chat_session_friendship_status() { $this->received_session = $_POST['chat_session']; }
 }
 
 function check_moderation( $condition, $message ) {
@@ -40,6 +41,9 @@ $_POST = array(
 );
 $chat->process_chat_actions();
 check_moderation( $chat->received_session['moderator_roles'] === array( 'administrator' ), 'Moderation must use stored roles.' );
+$_POST['function'] = 'chat_session_friendship_status';
+$chat->process_chat_actions();
+check_moderation( $chat->received_session['moderator_roles'] === array( 'administrator' ), 'Friendship status must use stored roles.' );
 
 foreach ( array( 'missing', 'mismatch', 'denied' ) as $case ) {
 	$_POST['chat_session'] = array( 'id' => 'room', 'session_type' => 'page' );

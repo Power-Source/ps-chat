@@ -2254,7 +2254,7 @@ function psource_chat_form_section_tinymce_button_post_types( $form_section = 'p
 }
 
 function psource_chat_users_list( $form_section = 'page' ) {
-	global $psource_chat;
+	global $psource_chat, $wp_roles;
 
 	?>
 	<fieldset>
@@ -2283,6 +2283,25 @@ function psource_chat_users_list( $form_section = 'page' ) {
 			</select>
 		</td>
 		<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'users_list_position', 'tip' ); ?></td>
+	</tr>
+	<tr>
+		<td class="chat-label-column"><label for="chat_users_list_visibility"><?php _e( 'Benutzerliste anzeigen für', 'psource-chat' ); ?></label></td>
+		<td class="chat-value-column">
+			<select id="chat_users_list_visibility" name="chat[users_list_visibility]">
+				<option value="all" <?php selected( $psource_chat->get_option( 'users_list_visibility', $form_section ), 'all' ); ?>><?php _e( 'Alle Chat-Teilnehmer', 'psource-chat' ); ?></option>
+				<option value="selected" <?php selected( $psource_chat->get_option( 'users_list_visibility', $form_section ), 'selected' ); ?>><?php _e( 'Ausgewählte Rollen und Gäste', 'psource-chat' ); ?></option>
+			</select>
+			<?php $visible_roles = (array) $psource_chat->get_option( 'users_list_visible_roles', $form_section ); ?>
+			<input type="hidden" name="chat[users_list_visible_roles][]" value=""/>
+			<ul class="psource-chat-list-visibility-roles">
+				<li><label><input type="checkbox" name="chat[users_list_visible_roles][]" value="public_user" <?php checked( in_array( 'public_user', $visible_roles, true ) ); ?>/> <?php _e( 'Gäste', 'psource-chat' ); ?></label></li>
+				<?php foreach ( $wp_roles->roles as $role_slug => $role ) : ?>
+					<li><label><input type="checkbox" name="chat[users_list_visible_roles][]" value="<?php echo esc_attr( $role_slug ); ?>" <?php checked( in_array( $role_slug, $visible_roles, true ) ); ?>/> <?php echo esc_html( translate_user_role( $role['name'] ) ); ?></label></li>
+				<?php endforeach; ?>
+			</ul>
+			<p class="description"><?php _e( 'Bei „Ausgewählte Rollen und Gäste“ wird die Liste nur den markierten Gruppen angezeigt. Teilnehmerdaten werden weiterhin für andere Chatfunktionen übertragen; diese Einstellung ist keine Datenschutzsperre.', 'psource-chat' ); ?></p>
+		</td>
+		<td class="chat-help-column"></td>
 	</tr>
 	<tr>
 		<td class="chat-label-column">

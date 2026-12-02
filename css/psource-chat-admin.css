@@ -103,6 +103,19 @@
 	margin-left: 0;
 }
 
+#psource-chat-wrap fieldset ul.psource-chat-list-visibility-roles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3em 1em;
+	margin: 0.5em 0;
+}
+
+#psource-chat-wrap fieldset ul.psource-chat-list-visibility-roles label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+}
+
 #psource-chat-wrap fieldset .psource-chat-error {
 	color: #cd0a0a;
 }

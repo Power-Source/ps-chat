@@ -481,6 +481,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 						if ( ( ! empty( $chat_session_transient ) ) && ( is_array( $chat_session_transient ) ) ) {
 							$chat_session_merge = wp_parse_args( $chat_session, $chat_session_transient );
+							$chat_session_merge['blog_id'] = $chat_session_transient['blog_id'];
 							if ( ! psource_chat_session_access( $chat_session_merge ) ) {
 								wp_send_json( array( 'errorStatus' => true, 'errorText' => __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) ), 403 );
 							}
@@ -905,6 +906,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'moderator_roles'                          => array(),
 				'users_list_show'                          => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_SHOW' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_SHOW : 'avatar',
 				'users_list_position'                      => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_POSITION' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_POSITION : 'none',
+				'users_list_visibility'                    => 'all',
+				'users_list_visible_roles'                 => array(),
 				'users_list_style'                         => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_STYLE' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_STYLE : 'split',
 				'users_list_width'                         => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_WIDTH' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_WIDTH : '25%',
 				'users_list_avatar_width'                  => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_AVATAR_WIDTH' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_AVATAR_WIDTH : '30px',
@@ -1991,8 +1994,13 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'send_error'  => __( 'Die Einladung konnte nicht gesendet werden.', 'psource-chat' ),
 				'invite_sent' => __( 'Die Einladung wurde gesendet.', 'psource-chat' ),
 			);
+			$this->chat_localized['settings']['friendship'] = array(
+				'nonce' => wp_create_nonce( 'cpc-friendship-nonce' ),
+				'error' => __( 'Der Freundschaftsstatus konnte nicht aktualisiert werden.', 'psource-chat' ),
+				'send_error' => __( 'Die Freundschaftsanfrage konnte nicht gesendet werden.', 'psource-chat' ),
+			);
 
-			$this->chat_localized['sessions']               = $this->chat_sessions;
+			$this->chat_localized['sessions']               = array_map( array( $this, 'chat_session_user_list_view' ), $this->chat_sessions );
 			$this->chat_localized['user']                   = $this->chat_user;
 			$this->chat_localized['auth']                   = $this->chat_auth;
 			$this->chat_localized['auto_scroll']['disable'] = __( 'Autoscroll aus', 'psource-chat' );
@@ -2670,6 +2678,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						'private_invite_source'        => array( 'friends', 'users', 'both' ),
 						'private_invite_display'       => array( 'display_name', 'username', 'both' ),
 						'users_list_avatar_shape'      => array( 'square', 'circle' ),
+						'users_list_visibility'        => array( 'all', 'selected' ),
 					);
 					foreach ( $allowed_settings as $setting_key => $allowed_values ) {
 						if ( isset( $chat_settings[ $setting_key ] ) && ! in_array( $chat_settings[ $setting_key ], $allowed_values, true ) ) {
@@ -2694,6 +2703,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 							$chat_settings[ $_idx ] = $_val;
 						} else if ( $_idx == "moderator_roles" ) {
 							$chat_settings[ $_idx ] = $_val;
+						} else if ( $_idx == 'users_list_visible_roles' ) {
+							global $wp_roles;
+							$allowed_roles = array_merge( array_keys( $wp_roles->roles ), array( 'public_user' ) );
+							$roles = is_array( $_val ) ? array_map( 'sanitize_key', array_filter( $_val, 'is_string' ) ) : array();
+							$chat_settings[ $_idx ] = array_values( array_unique( array_intersect( $roles, $allowed_roles ) ) );
 						} else if ( $_idx == "toolbar_permissions" && is_array( $_val ) ) {
 							$allowed_toolbar_features = array( 'uploads', 'emojis', 'markup', 'links' );
 							$chat_settings[ $_idx ] = array();
@@ -3895,6 +3909,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 * @return    $content - The output of the styles. Will be echoed at some other point.
 		 */
 		function chat_session_box_styles( $chat_session, $id_override = '' ) {
+			$chat_session = $this->chat_session_user_list_view( $chat_session );
 			$content = '';
 			$chat_title_size = '1.05rem';
 			if ( ! empty( $chat_session['box_font_size'] ) ) {
@@ -5189,13 +5204,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			}
 
-			if ( empty( $chat_session['access_provider'] ) ) {
-				$row_class .= " psource-chat-row-ip-" . str_replace( '.', '-', $row->ip_address );
-			}
-			//$row_class .= " psource-chat-row-ip-". base64_encode($row->ip_address);
-
-			if ( $this->get_option( 'blocked_ip_addresses_active', 'global' ) == "enabled" ) {
-				if ( array_search( $row->ip_address, $this->get_option( 'blocked_ip_addresses', 'global' ) ) !== false ) {
+			if ( ! empty( $chat_session['blocked_ip_addresses_active'] ) && $chat_session['blocked_ip_addresses_active'] === 'enabled' ) {
+				if ( in_array( $row->ip_address, $this->chat_session_get_blocked_ip_addresses( $chat_session ), true ) ) {
 					$row_class .= " psource-chat-row-ip-blocked";
 				}
 			}
@@ -5316,15 +5326,16 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					if ( $chat_session['session_type'] !== 'private' ) {
 						$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-user-invite"><a class="psource-chat-user-invite" rel="' . esc_attr( $row->auth_hash ) . '" title="' . esc_attr( sprintf( __( 'Privaten Chat mit %s starten', 'psource-chat' ), $row->name ) ) . '" href="#" role="button" aria-label="' . esc_attr( sprintf( __( 'Privaten Chat mit %s starten', 'psource-chat' ), $row->name ) ) . '"><span class="action"><img height="10" src="' . esc_url( $this->get_plugin_url( '/images/padlock-icon-th.png' ) ) . '" alt="" /></span></a></li>';
 					}
+					if ( function_exists( 'cpc_are_friends' ) && isset( $row->user_type ) && $row->user_type === 'wordpress' ) {
+						$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-friendship-action" data-message-id="' . esc_attr( $row->id ) . '" style="display:none"><button type="button" class="psource-chat-friendship-button"></button></li>';
+					}
 					$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-admin-actions-item-delete"><a class="psource-chat-admin-actions-item-delete" title="' . __( 'moderiere diese Nachricht', 'psource-chat' ) . '" href="#" role="button" aria-label="' . esc_attr__( 'Nachricht moderieren', 'psource-chat' ) . '"><span  class="action">' . $this->chat_localized['settings']["row_delete_text"] . '</span></a></li>';
 
 					if ( ( $this->get_option( 'blocked_ip_addresses_active', 'global' ) == "enabled" )
 					     && ( $chat_session['blocked_ip_addresses_active'] == "enabled" )
 					) {
 
-						$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-admin-actions-item-block-ip"><a
-							 class="psource-chat-admin-actions-item-block-ip" title="' . __( 'moderiere IP-Adresse:', 'psource-chat' ) .
-						             $row->ip_address . '" rel="' . $row->ip_address . '" href="#" role="button" aria-label="' . esc_attr( __( 'IP-Adresse moderieren', 'psource-chat' ) . ': ' . $row->ip_address ) . '"><span class="action">' . esc_html( $row->ip_address ) . '</span></a></li>';
+						$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-admin-actions-item-block-ip"><a class="psource-chat-admin-actions-item-block-ip" href="#" role="button" aria-label="' . esc_attr__( 'IP-Sperre umschalten', 'psource-chat' ) . '"><span class="action">' . esc_html__( 'IP-Sperre', 'psource-chat' ) . '</span></a></li>';
 					}
 					/*
 						$row_text .= '<li class="psource-chat-admin-actions-item psource-chat-admin-actions-item-block-user"><a
@@ -5452,6 +5463,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			foreach ( $this->chat_sessions as $chat_id => $chat_session ) {
 				$reply_data['sessions'][ $chat_id ]         = array();
 				$reply_data['sessions'][ $chat_id ]['html'] = $this->chat_session_build_box( $chat_session );
+				$reply_data['sessions'][ $chat_id ]['users_list_position'] = $this->chat_session_user_list_view( $chat_session )['users_list_position'];
 
 				// We load the box CSS via the AJAX call. This helps when bots are hitting the page.
 				$reply_data['sessions'][ $chat_id ]['css'] = $this->chat_session_box_styles( $chat_session );
@@ -5498,6 +5510,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				}
 
 				$chat_session = $this->chat_sessions[ $chat_id ];
+				if ( $this->chat_session_current_ip_blocked( $chat_session ) ) {
+					$reply_data['errorStatus'] = true;
+					$reply_data['errorText'] = __( 'Du kannst in diesem Chat keine Nachrichten senden, da deine IP-Adresse gesperrt ist.', 'psource-chat' );
+					wp_send_json( $reply_data, 403 );
+				}
 				$allow_markup = $this->chat_session_toolbar_feature_allowed( $chat_session, 'markup' );
 				$allow_links = $this->chat_session_toolbar_feature_allowed( $chat_session, 'links' );
 
@@ -6223,77 +6240,36 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		function chat_session_moderate_ip_address() {
 			global $wpdb;
 
-			if ( ! isset( $_POST['chat_id'] ) ) {
-				die();
-			}
-			$chat_id = esc_attr( $_POST['chat_id'] );
-			if ( $chat_id == '' ) {
-				die();
-			}
-
-			if ( ! isset( $_POST['ip_address'] ) ) {
-				die();
-			}
-			$ip_address = esc_attr( $_POST['ip_address'] );
-			if ( empty( $ip_address ) ) {
-				die();
+			$session = isset( $_POST['chat_session'] ) && is_array( $_POST['chat_session'] ) ? $_POST['chat_session'] : array();
+			$action = isset( $_POST['moderate_action'] ) && is_string( $_POST['moderate_action'] ) ? wp_unslash( $_POST['moderate_action'] ) : '';
+			$row_id = isset( $_POST['row_id'] ) && is_string( $_POST['row_id'] ) ? wp_unslash( $_POST['row_id'] ) : '';
+			if ( ! is_user_logged_in() || empty( $this->chat_auth['type'] ) || $this->chat_auth['type'] !== 'wordpress'
+				|| empty( $session['id'] ) || ! isset( $session['blog_id'], $session['session_type'] )
+				|| $session['session_type'] === 'private' || ! psource_chat_is_moderator( $session )
+				|| $this->get_option( 'blocked_ip_addresses_active', 'global' ) !== 'enabled'
+				|| empty( $session['blocked_ip_addresses_active'] ) || $session['blocked_ip_addresses_active'] !== 'enabled'
+				|| ! in_array( $action, array( 'block-ip', 'unblock-ip' ), true )
+				|| ! preg_match( '/^\d+-(\d+)$/D', $row_id, $matches ) ) {
+				wp_send_json_error( __( 'Die IP-Sperre konnte nicht überprüft werden.', 'psource-chat' ), 403 );
 			}
 
-			if ( ! isset( $_POST['moderate_action'] ) ) {
-				die();
-			}
-			$moderate_action = esc_attr( $_POST['moderate_action'] );
-			if ( empty( $moderate_action ) ) {
-				die();
-			}
-
-			if ( ! isset( $_POST['chat_session'] ) ) {
-				die();
-			}
-			$chat_session = $_POST['chat_session'];
-
-			// If the user doesn't have a type
-			if ( ! isset( $this->chat_auth['type'] ) ) {
-				die();
-			} else if ( $this->chat_auth['type'] != "wordpress" ) {
-				die();
+			$ip_address = $wpdb->get_var( $wpdb->prepare(
+				'SELECT ip_address FROM ' . PSOURCE_Chat::tablename( 'message' ) . ' WHERE id=%d AND blog_id=%d AND chat_id=%s AND session_type=%s LIMIT 1',
+				(int) $matches[1], $session['blog_id'], $session['id'], $session['session_type']
+			) );
+			if ( ! is_string( $ip_address ) || ! filter_var( $ip_address, FILTER_VALIDATE_IP ) ) {
+				wp_send_json_error( __( 'Für diese Nachricht ist keine gültige IP-Adresse verfügbar.', 'psource-chat' ), 400 );
 			}
 
-			if ( ! is_user_logged_in() ) {
-				die();
+			$blocked = $this->chat_session_get_blocked_ip_addresses( $session );
+			if ( $action === 'block-ip' && ! in_array( $ip_address, $blocked, true ) ) {
+				$blocked[] = $ip_address;
+			} elseif ( $action === 'unblock-ip' ) {
+				$blocked = array_values( array_diff( $blocked, array( $ip_address ) ) );
 			}
-
-			if ( ! psource_chat_is_moderator( $chat_session ) ) {
-				die();
-			}
-
-			if ( $this->get_option( 'blocked_ip_addresses_active', 'global' ) != "enabled" ) {
-				die();
-			}
-
-			if ( ( ! isset( $this->_chat_options['global']['blocked_ip_addresses'] ) )
-			     || ( empty( $this->_chat_options['global']['blocked_ip_addresses'] ) )
-			) {
-				$this->_chat_options['global']['blocked_ip_addresses'] = array();
-			}
-
-			if ( $moderate_action == "block-ip" ) {
-
-				$this->_chat_options['global']['blocked_ip_addresses'][] = $ip_address;
-				$this->_chat_options['global']['blocked_ip_addresses']   = array_unique( $this->_chat_options['global']['blocked_ip_addresses'] );
-
-				update_option( 'psource-chat-global', $this->_chat_options['global'] );
-
-			} else if ( $moderate_action == "unblock-ip" ) {
-
-				$arr_idx = array_search( $ip_address, $this->_chat_options['global']['blocked_ip_addresses'] );
-				if ( ( $arr_idx !== false ) && ( isset( $this->_chat_options['global']['blocked_ip_addresses'][ $arr_idx ] ) ) ) {
-					unset( $this->_chat_options['global']['blocked_ip_addresses'][ $arr_idx ] );
-					update_option( 'psource-chat-global', $this->_chat_options['global'] );
-				}
-			}
+			$this->_chat_options['global']['blocked_ip_addresses'] = $blocked;
+			update_option( 'psource-chat-global', $this->_chat_options['global'] );
 			wp_send_json_success();
-			die();
 		}
 
 		function chat_session_moderate_user() {
@@ -6361,6 +6337,78 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 			wp_send_json_success();
 			die();
+		}
+
+		/**
+		 * Return viewer-specific PS Community friendship states for message authors.
+		 */
+		function chat_session_friendship_status() {
+			global $wpdb;
+
+			$session = isset( $_POST['chat_session'] ) && is_array( $_POST['chat_session'] ) ? $_POST['chat_session'] : array();
+			if ( ! is_user_logged_in() || ! function_exists( 'cpc_are_friends' ) || ! function_exists( 'cpc_is_blocked_either_direction' )
+				|| empty( $session['id'] ) || empty( $session['session_type'] ) || $session['session_type'] === 'private'
+				|| ! psource_chat_is_moderator( $session ) ) {
+				wp_send_json_error( array( 'message' => __( 'Der Freundschaftsstatus ist nicht verfügbar.', 'psource-chat' ) ), 403 );
+				return;
+			}
+			$ids = isset( $_POST['message_ids'] ) && is_array( $_POST['message_ids'] ) ? $_POST['message_ids'] : array();
+			if ( count( $ids ) > 50 || ! $ids ) {
+				wp_send_json_error( array( 'message' => __( 'Ungültige Nachrichtenauswahl.', 'psource-chat' ) ), 400 );
+				return;
+			}
+			$ids = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+			if ( ! $ids ) {
+				wp_send_json_error( array( 'message' => __( 'Ungültige Nachrichtenauswahl.', 'psource-chat' ) ), 400 );
+				return;
+			}
+			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+			$args = array_merge( array( $session['blog_id'], $session['id'], $session['session_type'] ), $ids );
+			$sql = "SELECT m.id, u.ID AS user_id FROM " . self::tablename( 'message' ) . " m
+				INNER JOIN {$wpdb->users} u ON MD5(u.ID) = m.auth_hash
+				WHERE m.blog_id = %d AND m.chat_id = %s AND m.session_type = %s
+				AND m.user_type = 'wordpress' AND m.id IN ($placeholders)";
+			$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ) );
+			if ( ! empty( $wpdb->last_error ) ) {
+				wp_send_json_error( array( 'message' => __( 'Der Freundschaftsstatus konnte nicht geladen werden.', 'psource-chat' ) ), 500 );
+				return;
+			}
+			$status_options = function_exists( 'cpc_get_shortcode_options' ) ? cpc_get_shortcode_options( 'cpc_friends_status' ) : array();
+			$button_options = function_exists( 'cpc_get_shortcode_options' ) ? cpc_get_shortcode_options( 'cpc_friends_add_button' ) : array();
+			$labels = array(
+				'friend' => __( 'Ihr seid Freunde', 'psource-chat' ),
+				'pending' => __( 'Freundschaftsanfrage gesendet', 'psource-chat' ),
+				'incoming' => __( 'Du hast eine Freundschaftsanfrage', 'psource-chat' ),
+				'add' => __( 'Freundschaft schließen', 'psource-chat' ),
+			);
+			if ( function_exists( 'cpc_get_shortcode_value' ) ) {
+				$labels['friend'] = cpc_get_shortcode_value( $status_options, 'cpc_friends_status-friends_yes', $labels['friend'] );
+				$labels['pending'] = cpc_get_shortcode_value( $status_options, 'cpc_friends_status-friends_pending', $labels['pending'] );
+				$labels['incoming'] = cpc_get_shortcode_value( $status_options, 'cpc_friends_status-friend_request', $labels['incoming'] );
+				$labels['add'] = cpc_get_shortcode_value( $button_options, 'cpc_friends_add_button-label', $labels['add'] );
+			}
+			$result = array();
+			$viewer = get_current_user_id();
+			$states = array();
+			foreach ( $rows as $row ) {
+				$target = (int) $row->user_id;
+				if ( $target === $viewer || cpc_is_blocked_either_direction( $viewer, $target ) ) {
+					continue;
+				}
+				if ( ! isset( $states[ $target ] ) ) {
+					$friendship = cpc_are_friends( $viewer, $target );
+					if ( empty( $friendship['status'] ) ) {
+						$states[ $target ] = 'add';
+					} elseif ( $friendship['status'] === 'publish' ) {
+						$states[ $target ] = 'friend';
+					} else {
+						$states[ $target ] = isset( $friendship['direction'] ) && $friendship['direction'] === 'from' ? 'incoming' : 'pending';
+					}
+				}
+				$state = $states[ $target ];
+				$result[ $row->id ] = array( 'user_id' => $target, 'state' => $state, 'label' => $labels[ $state ] );
+			}
+			wp_send_json_success( $result );
 		}
 
 		/**
@@ -6979,7 +7027,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$type = isset( $posted['session_type'] ) && is_string( $posted['session_type'] ) ? sanitize_key( $posted['session_type'] ) : 'page';
 				$key = 'chat-session-' . $id . '-' . $type;
 				$stored = defined( 'WP_CACHE' ) && WP_CACHE ? get_option( $key ) : get_transient( $key );
-				$moderation_functions = array( 'chat_session_moderate_status', 'chat_session_moderate_message', 'chat_session_moderate_ipaddress', 'chat_session_moderate_user' );
+				$moderation_functions = array( 'chat_session_moderate_status', 'chat_session_moderate_message', 'chat_session_moderate_ipaddress', 'chat_session_moderate_user', 'chat_session_friendship_status' );
 				if ( in_array( $function, $moderation_functions, true ) ) {
 					if ( ! is_array( $stored ) || ! isset( $stored['id'], $stored['session_type'] )
 						|| $stored['id'] !== $id || $stored['session_type'] !== $type
@@ -7008,6 +7056,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'chat_session_moderate_message',
 				'chat_session_moderate_ipaddress',
 				'chat_session_moderate_user',
+				'chat_session_friendship_status',
 				'chat_session_invite_private',
 				'chat_private_invite_get_users',
 				'chat_private_invite_add_user',
@@ -7077,6 +7126,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 					break;
 
+				case 'chat_session_friendship_status':
+					$this->chat_session_friendship_status();
+					break;
+
 				case 'chat_session_invite_private':
 					$this->chat_session_invite_private();
 
@@ -7112,7 +7165,45 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 *
 		 * @return    none
 		 */
+		/**
+		 * Check whether the current visitor may see the participant list.
+		 *
+		 * @param array $chat_session Stored chat settings.
+		 * @return bool
+		 */
+		function chat_session_can_view_user_list( $chat_session ) {
+			if ( ! isset( $chat_session['users_list_visibility'] ) || $chat_session['users_list_visibility'] === 'all' ) {
+				return true;
+			}
+			if ( $chat_session['users_list_visibility'] !== 'selected' || empty( $chat_session['users_list_visible_roles'] ) || ! is_array( $chat_session['users_list_visible_roles'] ) ) {
+				return false;
+			}
+			$roles = $chat_session['users_list_visible_roles'];
+			if ( ! is_user_logged_in() ) {
+				return in_array( 'public_user', $roles, true );
+			}
+			$user = wp_get_current_user();
+			return ! empty( $user->roles ) && (bool) array_intersect( $roles, $user->roles );
+		}
+
+		/**
+		 * Return the visitor-specific presentation without changing saved settings.
+		 *
+		 * @param array $chat_session Chat settings.
+		 * @return array
+		 */
+		function chat_session_user_list_view( $chat_session ) {
+			if ( ! $this->chat_session_can_view_user_list( $chat_session ) ) {
+				$chat_session['users_list_position'] = 'none';
+				$chat_session['users_list_width'] = '0%';
+				$chat_session['show_messages_position'] = 'left';
+				$chat_session['show_messages_width'] = '100%';
+			}
+			return $chat_session;
+		}
+
 		function chat_session_build_box( $chat_session ) {
+			$chat_session = $this->chat_session_user_list_view( $chat_session );
 			$content = '';
 
 			$chat_session['session_status'] = $this->chat_session_get_meta( $chat_session, 'session_status' );
@@ -7231,7 +7322,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 							$invite_sessions[ $invite_chat['chat_id'] ]['css'] = $this->chat_session_box_styles( $this->chat_sessions[ $invite_chat['chat_id'] ] );
 
-							$invite_sessions[ $invite_chat['chat_id'] ]['session'] = $this->chat_sessions[ $invite_chat['chat_id'] ];
+							$invite_sessions[ $invite_chat['chat_id'] ]['session'] = $this->chat_session_user_list_view( $this->chat_sessions[ $invite_chat['chat_id'] ] );
 
 							if ( isset( $this->chat_user[ $invite_chat['chat_id'] ] ) ) {
 								$invite_sessions[ $invite_chat['chat_id'] ]['user'] = $this->chat_user[ $invite_chat['chat_id'] ];
@@ -7411,9 +7502,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 */
 		function chat_session_update_global_log( $chat_session, $global_data = array() ) {
 
-			if ( ! isset( $global_data['blocked-ip-addresses'] ) ) {
-				$global_data['blocked-ip-addresses'] = $this->chat_session_get_blocked_ip_addresses( $chat_session );
-			}
+			unset( $global_data['blocked-ip-addresses'] );
+			$global_data['blocked-ip-rows'] = $this->chat_session_get_blocked_ip_rows( $chat_session );
+			$global_data['current-ip-blocked'] = $this->chat_session_current_ip_blocked( $chat_session );
 
 			if ( ! isset( $global_data['blocked-users'] ) ) {
 				$global_data['blocked-users'] = $this->chat_session_get_blocked_users( $chat_session );
@@ -7607,6 +7698,51 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		}
 
 		/**
+		 * Check the network peer, not an untrusted forwarding header.
+		 *
+		 * @param array $chat_session Stored session settings.
+		 * @return bool
+		 */
+		function chat_session_current_ip_blocked( $chat_session ) {
+			if ( empty( $chat_session['session_type'] ) || $chat_session['session_type'] === 'private'
+				|| psource_chat_is_moderator( $chat_session ) ) {
+				return false;
+			}
+			$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+			return is_string( $ip ) && filter_var( $ip, FILTER_VALIDATE_IP )
+				&& in_array( $ip, $this->chat_session_get_blocked_ip_addresses( $chat_session ), true );
+		}
+
+		/**
+		 * Return only message identifiers, never the addresses in the block list.
+		 *
+		 * @param array $chat_session Stored session settings.
+		 * @return array
+		 */
+		function chat_session_get_blocked_ip_rows( $chat_session ) {
+			global $wpdb;
+			$blocked = $this->chat_session_get_blocked_ip_addresses( $chat_session );
+			if ( ! $blocked || $chat_session['session_type'] === 'private' ) {
+				return array();
+			}
+			$placeholders = implode( ',', array_fill( 0, count( $blocked ), '%s' ) );
+			$args = array_merge( array( $chat_session['blog_id'], $chat_session['id'], $chat_session['session_type'] ), array_values( $blocked ) );
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				'SELECT id, timestamp FROM ' . PSOURCE_Chat::tablename( 'message' ) . " WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND ip_address IN ($placeholders)",
+				$args
+			) );
+			if ( $wpdb->last_error ) {
+				error_log( 'PS Chat: IP moderation lookup failed: ' . $wpdb->last_error );
+				return array();
+			}
+			$result = array();
+			foreach ( $rows as $row ) {
+				$result[] = strtotime( $row->timestamp ) . '-' . $row->id;
+			}
+			return $result;
+		}
+
+		/**
 		 *
 		 *
 		 * @global    none
@@ -7762,6 +7898,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		function chat_session_send_message( $message, $chat_session ) {
 			global $wpdb;
 
+			if ( $this->chat_session_current_ip_blocked( $chat_session ) ) {
+				return false;
+			}
 			//$wpdb->real_escape = true;
 
 			//$time_stamp = date("Y-m-d H:i:s");
@@ -7775,7 +7914,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$user_avatar = isset($this->chat_auth['avatar']) ? trim($this->chat_auth['avatar']) : '';
 			$auth_hash     = trim( $this->chat_auth['auth_hash'] );
 			$user_type     = trim( $this->chat_auth['type'] );
-			$ip_address    = ( isset( $_SERVER['HTTP_X_FORWARD_FOR'] ) ) ? $_SERVER['HTTP_X_FORWARD_FOR'] : $_SERVER['REMOTE_ADDR'];
+			$ip_address    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 			$message       = trim( $message );
 			$moderator_str = trim( $chat_session['moderator'] );
 
