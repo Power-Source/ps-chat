@@ -49,7 +49,7 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 * Entwickler: Aktionen nach erfolgreichem Speichern regulärer Chatnachrichten und privater Einladungen ergänzt
 * Voraussetzungen: PHP 8.2 oder neuer für das gesamte Plugin erforderlich
 * Benutzerliste: Eigenen Chat-Status über das Teilnehmermenü ändern, wenn die Aktion aktiviert ist
-* Benutzerliste: Teilnehmermenü zusätzlich per Rechtsklick oder langem Drücken öffnen
+* Benutzerliste: Teilnehmermenü direkt über Avatar oder Namen öffnen, ohne zusätzliche Punkte; Erwähnen bleibt als Menüaktion verfügbar
 * Fix: Einheitliche aktuelle Profilbilder für Mitglieder in Nachrichten, Teilnehmerlisten und Einladungen; PS Community hat Vorrang
 
 = 1.1.7 =

@@ -14,6 +14,7 @@ let items = [];
 let request;
 let errors = [];
 let widgetValue;
+let messageValue = '';
 class Element {
     constructor(tag, attributes = {}) {
         this.tag = tag;
@@ -21,6 +22,7 @@ class Element {
         this.handlers = {};
         this.elements = [];
         this.length = 1;
+        this[0] = this;
     }
     addClass() { return this; }
     attr(key, value) { if (value === undefined) return this.attributes[key]; this.attributes[key] = value; return this; }
@@ -37,6 +39,8 @@ class Element {
     first() { return this; }
     last() { return this; }
     querySelector() { return { getBoundingClientRect: () => ({ top: 10, bottom: 30, right: 100 }) }; }
+    getBoundingClientRect() { return { top: 10, bottom: 30, right: 100 }; }
+    trigger() { return this; }
     val(value) { widgetValue = value; return this; }
 }
 const empty = new Element('empty');
@@ -52,6 +56,11 @@ function jquery(selector, attributes) {
         return { not() { return { prop() {} }; } };
     }
     if (selector === '#psource-chat-box-room') return new Element('box');
+    if (selector === '#psource-chat-box-room textarea.psource-chat-send') {
+        const textarea = new Element('textarea');
+        textarea.val = function (value) { if (value === undefined) return messageValue; messageValue = value; return this; };
+        return textarea;
+    }
     if (selector === 'select.psource-chat-status-widget') {
         const widget = new Element('select');
         widget.length = 0;
@@ -71,7 +80,7 @@ const context = {
     psource_chat_localized: { settings: {
         ajax_url: '/ajax', nonce: 'nonce', REQUEST_URI: '/',
         participant_menu: {
-            title: 'Actions', status: 'Chat status', empty: 'None', invite: 'Invite',
+            title: 'Actions', mention: 'Mention', status: 'Chat status', empty: 'None', invite: 'Invite',
             status_error: 'Status failed', statuses: { available: 'Online', unavailable: 'Away', away: 'Offline', custom: 'Custom' }
         }
     } }
@@ -95,7 +104,11 @@ function open(item) {
 }
 const own = add('self', 'wordpress');
 let buttons = open(own);
-assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Online', 'Away', 'Offline', 'Custom']);
+assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Online', 'Away', 'Offline', 'Custom', 'Mention']);
+assert.strictEqual(own.elements[0].attributes['aria-expanded'], 'true');
+assert.strictEqual(menu(own).elements[0].attributes.text, undefined, 'The menu must not render an ellipsis.');
+buttons[4].handlers.click();
+assert.strictEqual(messageValue, '@self ', 'The menu must preserve mentioning a participant.');
 assert.strictEqual(buttons[0].attributes['aria-pressed'], 'true');
 buttons[2].handlers.click();
 assert.strictEqual(request.data.function, 'chat_update_user_status');
@@ -117,13 +130,16 @@ session.users_list_context_actions.wordpress = ['status', 'invite'];
 let invited;
 chat.chat_process_private_invite = hash => { invited = hash; };
 buttons = open(add('other', 'wordpress'));
-assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Invite'], 'Other participants must not receive personal status controls.');
+assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Invite', 'Mention'], 'Other participants must not receive personal status controls.');
 buttons[0].handlers.click();
 assert.strictEqual(invited, 'other');
 buttons = open(add('self', ''));
-assert.strictEqual(buttons.length, 4, 'Legacy own invitation records must still allow changing status.');
+assert.strictEqual(buttons.length, 5, 'Legacy own invitation records must still allow changing status.');
 session.users_list_context_actions.wordpress = [];
-assert(!menu(add('self', 'wordpress')), 'The setting must disable the own status menu.');
+const noMenu = add('self', 'wordpress');
+assert(!menu(noMenu), 'The setting must disable the own status menu.');
+noMenu.elements[0].handlers.click({ preventDefault() {} });
+assert.strictEqual(messageValue, '@self  @self ', 'Clicking without a menu must still insert a mention.');
 chat.settings.auth = { type: 'public_user', auth_hash: 'guest' };
 assert(!menu(add('guest', 'public_user')), 'Guests must not get a member status menu.');
 console.log('Participant status menu checks passed.');

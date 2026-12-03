@@ -434,16 +434,13 @@ div.psource-chat-box .psource-chat-ban-options button {
 }
 
 div.psource-chat-box .psource-chat-participant-menu {
-  display: inline-block;
-  flex: 0 0 auto;
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 div.psource-chat-box .psource-chat-participant-menu summary {
-  cursor: pointer;
-  list-style: none;
-  min-width: 24px;
-  min-height: 24px;
-  text-align: center;
+  display: none;
 }
 
 div.psource-chat-box .psource-chat-participant-menu-trigger {

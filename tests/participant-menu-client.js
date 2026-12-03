@@ -38,14 +38,19 @@ function fixture() {
         on(names, handler) {
             names.split(' ').forEach(name => { (handlers[name] ||= []).push(handler); });
             return this;
-        }
+        },
+        trigger(name) { fire(name); return this; }
     };
-    const menu = { open: false, prop(name, value) { this[name] = value; return this; } };
-    let mentions = 0;
+    const menu = {
+        open: false,
+        handlers: {},
+        on(name, handler) { this.handlers[name] = handler; return this; },
+        prop(name, value) { if (value === undefined) return this[name]; this[name] = value; return this; }
+    };
     chat.chat_session_bind_participant_menu(link, menu);
-    link.on('click', () => { mentions++; });
-    function fire(name, touches = []) {
+    function fire(name, touches = [], key) {
         const event = {
+            key,
             originalEvent: { touches },
             prevented: false,
             stopped: false,
@@ -58,10 +63,22 @@ function fixture() {
         }
         return event;
     }
-    return { menu, fire, mentions: () => mentions };
+    return { menu, fire };
 }
 const touch = (x, y) => [{ clientX: x, clientY: y }];
 let test = fixture();
+assert(test.fire('click').prevented, 'Clicking a participant must prevent navigation.');
+assert(test.menu.open, 'Clicking a participant opens the menu.');
+test.fire('click');
+assert(!test.menu.open, 'Clicking the same participant closes the menu.');
+assert(test.fire('keydown', [], ' ').prevented, 'Space must activate the menu button.');
+assert(test.menu.open, 'Space opens the participant menu.');
+assert(test.fire('keydown', [], 'Escape').prevented, 'Escape on the trigger must be handled.');
+assert(!test.menu.open, 'Escape on the trigger closes the menu.');
+test.fire('click');
+let escaped = false;
+test.menu.handlers.keydown({ key: 'Escape', preventDefault() { escaped = true; } });
+assert(escaped && !test.menu.open, 'Escape closes the menu.');
 assert(test.fire('contextmenu').prevented, 'Right-click must suppress the browser menu.');
 assert(test.menu.open, 'Right-click opens the participant menu.');
 test.menu.open = false;
@@ -72,11 +89,11 @@ tick(1);
 assert(test.menu.open, 'Holding a participant opens the menu.');
 test.fire('touchend');
 assert(test.fire('click').prevented, 'The synthetic click after a hold must be suppressed.');
-assert.strictEqual(test.mentions(), 0, 'A hold must not insert a mention.');
+assert(test.menu.open, 'The synthetic click must not close the menu.');
 test.fire('touchstart', touch(20, 20));
 test.fire('touchend');
 test.fire('click');
-assert.strictEqual(test.mentions(), 1, 'A subsequent short tap must still insert a mention.');
+assert(!test.menu.open, 'A subsequent short tap toggles the menu.');
 
 test = fixture();
 test.fire('touchstart', touch(20, 20));
@@ -95,5 +112,5 @@ test.fire('contextmenu', touch(20, 20));
 assert(test.menu.open, 'A native touch context-menu event opens the participant menu.');
 test.fire('touchend');
 test.fire('click');
-assert.strictEqual(test.mentions(), 0, 'A native touch context-menu event must not insert a mention.');
+assert(test.menu.open, 'A synthetic click after the native context menu must not close it.');
 console.log('Participant menu gesture checks passed.');

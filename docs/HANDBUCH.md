@@ -227,9 +227,11 @@ deshalb keine Datenschutz- oder Zugriffssperre.
 Unter **Benutzerliste → Teilnehmer-Kontextmenü** lassen sich die angebotenen
 Aktionen getrennt für Mitglieder und Gäste auswählen. Das Menü erscheint an
 anderen Teilnehmern, sofern für deren Anmeldeart mindestens eine Aktion
-aktiviert ist. Öffne es über **⋯**, per Rechtsklick auf den Namen oder Avatar
-oder durch etwa 0,6 Sekunden langes Drücken auf dem Touchscreen. Ein kurzes
-Antippen oder Anklicken fügt weiterhin eine Erwähnung ein. Ist unter
+aktiviert ist. Öffne es durch Anklicken oder Antippen des Namens oder Avatars,
+per Rechtsklick oder durch etwa 0,6 Sekunden langes Drücken auf dem Touchscreen.
+Die Aktion **Erwähnen** im Menü fügt den Namen in das Nachrichtenfeld ein.
+Ist für einen Eintrag kein Menü aktiviert, fügt ein Klick weiterhin direkt eine
+Erwähnung ein. Ist unter
 **Mitglieder** die Aktion **Eigenen Chat-Status ändern** aktiviert, können
 angemeldete Mitglieder über ihren eigenen Eintrag den Chat-Status auf Online,
 Abwesend oder Offline stellen. Der aktuelle Status ist hervorgehoben. Bei

@@ -2089,6 +2089,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$this->chat_localized['settings']['report_reasons'] = $this->get_option( 'reports_reasons', 'global' );
 			$this->chat_localized['settings']['participant_menu'] = array(
 				'title'  => __( 'Teilnehmeraktionen', 'psource-chat' ),
+				'mention' => __( 'Erwähnen', 'psource-chat' ),
 				'invite' => __( 'Privaten Chat starten', 'psource-chat' ),
 				'empty'  => __( 'Keine Aktionen verfügbar', 'psource-chat' ),
 				'status' => __( 'Chat-Status', 'psource-chat' ),
