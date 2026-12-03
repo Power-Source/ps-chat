@@ -881,6 +881,27 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             return;
         }
 
+        if (chat_reply_data.meta && chat_reply_data.meta['mute-visibility'] !== undefined) {
+            if (chat_reply_data.meta['mute-visibility-error']) {
+                chat_reply_data.errorStatus = true;
+                chat_reply_data.errorText = chat_reply_data.meta['mute-visibility-error'];
+                chat_session.mute_visibility_error = true;
+            } else if (chat_session.mute_visibility_error) {
+                delete chat_session.mute_visibility_error;
+                if (!chat_reply_data.errorStatus) {
+                    jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-session-user-status-message').hide();
+                }
+            }
+            var visibility = chat_reply_data.meta['mute-visibility'];
+            if (chat_session.mute_visibility_token !== visibility && (chat_session.mute_visibility_token !== undefined || jQuery('#psource-chat-box-' + chat_id + ' div.psource-chat-module-messages-list div.psource-chat-row').length)) {
+                jQuery('#psource-chat-box-' + chat_id + ' div.psource-chat-module-messages-list').empty();
+                chat_session.last_row_id = '__EMPTY__';
+                delete chat_reply_data.rows;
+                delete chat_reply_data.last_row_id;
+            }
+            chat_session.mute_visibility_token = visibility;
+        }
+
         if (chat_reply_data['errorStatus']) {
             jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-session-user-status-message p').html(chat_reply_data['errorText']);
             jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-session-user-status-message').show();
@@ -963,6 +984,12 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             if (!sessions_data.hasOwnProperty(chat_id)) continue;
 
             (function (current_chat_id) {
+                var session = psource_chat.chat_session_get_session_by_id(current_chat_id);
+                var request_sequence = 0;
+                if (session && timers['messages'] == 1) {
+                    session.mute_visibility_request_sequence = (session.mute_visibility_request_sequence || 0) + 1;
+                    request_sequence = session.mute_visibility_request_sequence;
+                }
                 psource_chat.chat_session_ensure_rest_token(current_chat_id).done(function () {
                     if (timers['messages'] == 1) {
                         jQuery.ajax({
@@ -976,6 +1003,11 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                 last_id: sessions_data[current_chat_id]['last_row_id']
                             }
                         }).done(function (reply_data) {
+                            var current_session = psource_chat.chat_session_get_session_by_id(current_chat_id);
+                            if (!current_session || request_sequence < (current_session.mute_visibility_applied_sequence || 0)) {
+                                return;
+                            }
+                            current_session.mute_visibility_applied_sequence = request_sequence;
                             var payload = ((reply_data != undefined) && (reply_data['data'] != undefined)) ? reply_data['data'] : reply_data;
 
                             if (payload != undefined) {
@@ -987,6 +1019,17 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                 }
                             }
                         }).fail(function (jqXHR, textStatus, errorThrown) {
+                            var current_session = psource_chat.chat_session_get_session_by_id(current_chat_id);
+                            if (current_session && request_sequence >= (current_session.mute_visibility_applied_sequence || 0)
+                                && jqXHR.responseJSON && jqXHR.responseJSON.code === 'sanctions_unavailable') {
+                                current_session.mute_visibility_applied_sequence = request_sequence;
+                                psource_chat.chat_session_apply_session_update(current_chat_id, {
+                                    meta: {
+                                        'mute-visibility': 'unavailable',
+                                        'mute-visibility-error': jqXHR.responseJSON.message
+                                    }
+                                }, {});
+                            }
                             console.log('chat_session_message_update_modern: error HTTP Status[' + jqXHR.status + '] ' + errorThrown);
                         });
                     }

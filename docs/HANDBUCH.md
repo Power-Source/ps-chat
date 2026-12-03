@@ -210,6 +210,20 @@ Aufhebung in **Chat-Sperren** aktiv. Stummschaltungen benötigen eine
 positive Dauer. In der Sperrverwaltung und auf der Meldungsseite steht die
 Dauer `0` für einen dauerhaften Bann.
 
+Unter **PS-Chat → Chat-Sperren → Stufe für Stummschaltungen** wählst Du
+websiteweit zwischen **Schreiben sperren** (Standard) und **Schreiben sperren
+und vorhandene Nachrichten bis zur Aufhebung ausblenden**. In der zweiten
+Stufe erscheinen vorhandene Nachrichten des stummgeschalteten Kontos oder
+der überprüften IP-Adresse als neutraler Platzhalter. Sie werden nicht
+gelöscht und nach Ablauf oder Aufhebung der Stummschaltung wieder angezeigt.
+Die Einstellung betrifft auch öffentlich angezeigte Chatprotokolle und neue
+Meldekontexte. In der administrativen Nachrichtenverwaltung und in bereits
+gespeicherten vertraulichen Meldeverläufen bleiben die Inhalte für dazu
+berechtigte Personen sichtbar. Konto- und IP-Ausnahmen verhindern die
+jeweilige Ausblendung. Zum Aufheben einer Stummschaltung verwende die
+Sperrverwaltung, da ausgeblendete Nachrichten keine Moderationsaktionen
+anzeigen.
+
 Stummgeschaltete und gebannte Konten können während der Laufzeit keine
 Chatnachrichten oder Einladungen senden und keine Dateien hochladen. Ein Bann
 mit Lesesperre verhindert zusätzlich den Zugriff auf Chat-Sitzungen und
@@ -306,6 +320,18 @@ Unter **PS-Chat → Allgemein → Support-Meldungen** können Administratoren
 Meldungen aktivieren, eine vorhandene PS-Support-Kategorie auswählen und die
 Meldegründe zeilenweise festlegen. PS Support muss aktiv sein. Die Einstellung
 gilt für die gesamte Website und übersteuert die einzelnen Chats.
+
+Unter **Empfänger der Systemnachrichten** können Administratoren die
+Administratoren und Chat-Moderatoren der Website auswählen, die über neue
+Meldungen informiert werden. Bei jeder erfolgreichen Meldung schreibt
+**System** einen neutralen Hinweis in einen gemeinsamen privaten Chat. Ohne
+ausgewählte Empfänger wird keine Systemnachricht gesendet. Entfernte
+Empfänger und Personen, denen die Moderationsberechtigung entzogen wurde,
+verlieren den Zugriff; weitere Teilnehmer können nicht über den Chat
+eingeladen werden. Eine neue Meldung öffnet den Chat bei Bedarf wieder.
+Der Hinweis enthält weder den vertraulichen Chatverlauf noch einen
+Moderationslink. Den zugehörigen Fall bearbeiten berechtigte Mitarbeiter in
+PS Support.
 
 Angemeldete Teilnehmer können Nachrichten anderer Personen über **Melden**
 an PS Support übergeben. PS Chat erstellt ein Ticket für das meldende Konto.

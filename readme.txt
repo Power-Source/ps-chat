@@ -45,6 +45,8 @@ PS Chat ist ein leistungsfähiges, komplett selbstgehostetes Chat‑Plugin für 
 * Fix: Schwebende Chats werden neu angeordnet und bei Platzmangel in Tabs gruppiert, sofern die Gruppierung aktiviert ist
 * Private Chats: Schnellaktion an Nachrichten startet einen Einzelchat und wird innerhalb privater Chats ausgeblendet
 * Moderation: Sitzungsdaten für Moderationsaktionen werden serverseitig geladen; Teilnehmerlisten enthalten keine IP-Adressen mehr
+* Moderation: Websiteweite Stummschaltstufe zum vorübergehenden Ausblenden vorhandener Nachrichten
+* Support-Meldungen: System informiert ausgewählte Administratoren und Moderatoren in einem gemeinsamen privaten Chat
 * Fix: Kompakte Menüleiste und Emoji-Auswahl im Chatfenster
 * Fix: Keine Administrator-Anweisungen mehr im standardmäßigen Datenschutzhinweis für Gäste
 * Feature: Konfigurierbare Sticky-Nachricht für nicht authentifizierte Besucher mit Anmeldebutton und anpassbaren öffentlichen Anmeldefeldern

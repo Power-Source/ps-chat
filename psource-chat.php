@@ -31,6 +31,7 @@ include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-ajax.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-privacy.php' );
 include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-sanctions.php' );
+include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-system.php' );
 
 
 
@@ -38,6 +39,7 @@ include_once( dirname( __FILE__ ) . '/includes/class-psource-chat-sanctions.php'
 $psource_chat = new PSOURCE_Chat();
 PSource_Chat_Privacy::boot();
 PSource_Chat_Sanctions::boot();
+PSource_Chat_System::boot();
 register_deactivation_hook( __FILE__, array( 'PSource_Chat_Privacy', 'deactivate' ) );
 
 if ( ! defined( 'PSOURCE_CHAT_SHORTINIT' ) || ! PSOURCE_CHAT_SHORTINIT ) {

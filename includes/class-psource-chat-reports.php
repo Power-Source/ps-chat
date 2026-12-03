@@ -241,8 +241,13 @@ class PSource_Chat_Reports {
 	 * @return WP_Error|array
 	 */
 	private static function context( $session, $message_id ) {
-		global $wpdb;
+		global $wpdb, $psource_chat;
+		$hidden_targets = PSource_Chat_Sanctions::hidden_targets();
+		if ( is_wp_error( $hidden_targets ) ) {
+			return $hidden_targets;
+		}
 		$table = PSOURCE_Chat::tablename( 'message' );
+		$ip_verified = ! empty( $psource_chat->ip_moderation_schema_ready ) ? 'ip_verified' : '0 AS ip_verified';
 		$row = $wpdb->get_row( $wpdb->prepare(
 			"SELECT * FROM $table WHERE id=%d AND blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND deleted='no' LIMIT 1",
 			$message_id, $session['blog_id'], $session['id'], $session['session_type']
@@ -251,11 +256,11 @@ class PSource_Chat_Reports {
 			error_log( 'PS Chat: reported message lookup failed: ' . $wpdb->last_error );
 			return new WP_Error( 'report_database', __( 'Die Nachricht konnte nicht überprüft werden.', 'psource-chat' ) );
 		}
-		if ( ! $row || $row->auth_hash === md5( (string) get_current_user_id() ) ) {
+		if ( ! $row || $row->user_type === 'system' || $row->auth_hash === md5( (string) get_current_user_id() ) || PSource_Chat_Sanctions::message_hidden( $row, $hidden_targets ) ) {
 			return new WP_Error( 'report_message', __( 'Diese Nachricht kann nicht gemeldet werden.', 'psource-chat' ) );
 		}
 		$before = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, timestamp, name, message FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND deleted='no' AND (timestamp<%s OR (timestamp=%s AND id<%d)) ORDER BY timestamp DESC, id DESC LIMIT 20",
+			"SELECT id, timestamp, name, message, auth_hash, user_type, ip_address, $ip_verified FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND deleted='no' AND (timestamp<%s OR (timestamp=%s AND id<%d)) ORDER BY timestamp DESC, id DESC LIMIT 20",
 			$session['blog_id'], $session['id'], $session['session_type'], $row->timestamp, $row->timestamp, $row->id
 		) );
 		if ( $wpdb->last_error ) {
@@ -263,14 +268,18 @@ class PSource_Chat_Reports {
 			return new WP_Error( 'report_database', __( 'Der Chatverlauf konnte nicht geladen werden.', 'psource-chat' ) );
 		}
 		$after = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, timestamp, name, message FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND deleted='no' AND (timestamp>%s OR (timestamp=%s AND id>%d)) ORDER BY timestamp ASC, id ASC LIMIT 20",
+			"SELECT id, timestamp, name, message, auth_hash, user_type, ip_address, $ip_verified FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND archived='no' AND deleted='no' AND (timestamp>%s OR (timestamp=%s AND id>%d)) ORDER BY timestamp ASC, id ASC LIMIT 20",
 			$session['blog_id'], $session['id'], $session['session_type'], $row->timestamp, $row->timestamp, $row->id
 		) );
 		if ( $wpdb->last_error ) {
 			error_log( 'PS Chat: report context lookup failed: ' . $wpdb->last_error );
 			return new WP_Error( 'report_database', __( 'Der Chatverlauf konnte nicht geladen werden.', 'psource-chat' ) );
 		}
-		return array( 'message' => $row, 'rows' => array_merge( array_reverse( $before ), array( $row ), $after ) );
+		$rows = array_merge( array_reverse( $before ), array( $row ), $after );
+		$rows = array_values( array_filter( $rows, function ( $entry ) use ( $hidden_targets ) {
+			return ! PSource_Chat_Sanctions::message_hidden( $entry, $hidden_targets );
+		} ) );
+		return array( 'message' => $row, 'rows' => $rows );
 	}
 
 	public static function submit( $session, $message_id, $reason_index ) {
@@ -353,6 +362,10 @@ class PSource_Chat_Reports {
 			if ( ! $reply || is_wp_error( $reply ) ) {
 				error_log( 'PS Chat: report internal note failed for ticket ' . (int) $ticket );
 				return new WP_Error( 'report_partial', sprintf( __( 'Ticket #%d wurde erstellt, aber der Chatkontext konnte nicht gespeichert werden. Bitte den Support kontaktieren.', 'psource-chat' ), $ticket ) );
+			}
+			$notification = PSource_Chat_System::notify();
+			if ( is_wp_error( $notification ) ) {
+				return new WP_Error( 'report_partial', sprintf( __( 'Ticket #%d wurde erstellt, aber die Systembenachrichtigung konnte nicht zugestellt werden. Bitte den Support kontaktieren.', 'psource-chat' ), $ticket ) );
 			}
 			return array( 'ticket_id' => (int) $ticket, 'url' => psource_support_get_user_ticket_url( $ticket, get_current_user_id() ) );
 		} finally {

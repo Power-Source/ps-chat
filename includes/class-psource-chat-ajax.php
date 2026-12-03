@@ -382,6 +382,9 @@ class PSource_Chat_AJAX {
 
 		// Quick check for new activity
 		$has_updates = self::has_new_activity( $session_id, $last_check );
+		if ( is_wp_error( $has_updates ) ) {
+			wp_send_json_error( $has_updates->get_error_message(), 500 );
+		}
 
 		wp_send_json_success( array(
 			'has_updates' => $has_updates,
@@ -408,7 +411,11 @@ class PSource_Chat_AJAX {
 			$psource_chat->chat_session_users_update_polltime( $chat_session );
 		}
 
-		$cache_key = 'chat_messages_' . md5( $session_id . '|' . $last_id );
+		$visibility = class_exists( 'PSource_Chat_Sanctions' ) ? PSource_Chat_Sanctions::visibility_token() : '';
+		if ( is_wp_error( $visibility ) ) {
+			return $visibility;
+		}
+		$cache_key = 'chat_messages_' . md5( get_current_blog_id() . '|' . $session_id . '|' . $last_id . '|' . $visibility );
 		$cached    = self::get_cached( $cache_key );
 		if ( null !== $cached ) {
 			return $cached;
@@ -471,7 +478,7 @@ class PSource_Chat_AJAX {
 	private static function has_new_activity( $session_id, $last_check ) {
 		$messages = self::get_messages_optimized( $session_id, $last_check );
 		if ( is_wp_error( $messages ) ) {
-			return false;
+			return $messages;
 		}
 
 		return ! empty( $messages['rows'] );

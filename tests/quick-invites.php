@@ -13,6 +13,7 @@ function plugins_url( $path, $plugin ) { return '/plugin' . $path; }
 function is_email( $value ) { return false; }
 function apply_filters( $name, $value ) { return $value; }
 function convert_smilies( $value ) { return $value; }
+function wp_send_json_error( $data = null, $status = null ) { throw new RuntimeException( 'forbidden:' . $status ); }
 
 class PSource_Chat_Avatar {
 	public static function get_safe_avatar_url( $avatar, $size ) { return ''; }
@@ -20,6 +21,7 @@ class PSource_Chat_Avatar {
 }
 
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
+require dirname( __DIR__ ) . '/includes/class-psource-chat-system.php';
 class Quick_Invite_Test extends PSOURCE_Chat {
 	public function __construct() {}
 }
@@ -61,5 +63,11 @@ if ( strpos( $html, 'aria-label="Bannoptionen"' ) === false || strpos( $html, 'd
 $session['session_type'] = 'private';
 if ( strpos( $chat->chat_session_build_row( clone $row, $session ), 'psource-chat-user-invite' ) !== false ) {
 	throw new RuntimeException( 'Private chats must not show the quick private chat action.' );
+}
+try {
+	$chat->chat_private_invite_authorize_request( 'private-ps-system-1' );
+	throw new RuntimeException( 'System chats must not allow invitations.' );
+} catch ( RuntimeException $error ) {
+	if ( $error->getMessage() !== 'forbidden:403' ) throw $error;
 }
 echo "Quick invite checks passed.\n";

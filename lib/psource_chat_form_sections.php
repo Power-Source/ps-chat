@@ -2091,6 +2091,19 @@ function psource_chat_form_section_reports() {
 					<p class="description"><?php esc_html_e( 'Ein Grund pro Zeile.', 'psource-chat' ); ?></p></td>
 				<td class="chat-value-column"><textarea id="chat_reports_reasons" name="chat[reports_reasons]" cols="40" rows="6"><?php echo esc_textarea( is_array( $reasons ) ? implode( "\n", $reasons ) : '' ); ?></textarea></td>
 			</tr>
+			<tr>
+				<td class="chat-label-column chat-label-column-top"><label for="chat_reports_system_recipients"><?php esc_html_e( 'Empfänger der Systemnachrichten', 'psource-chat' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Ausgewählte Administratoren und Chat-Moderatoren erhalten bei einer Meldung eine Nachricht im gemeinsamen privaten Systemchat. Ohne Auswahl wird keine Nachricht gesendet.', 'psource-chat' ); ?></p></td>
+				<td class="chat-value-column">
+					<input type="hidden" name="chat[reports_system_recipients][]" value="">
+					<select id="chat_reports_system_recipients" name="chat[reports_system_recipients][]" multiple size="6">
+						<?php foreach ( get_users( array( 'orderby' => 'display_name', 'order' => 'ASC' ) ) as $user ) : ?>
+							<?php if ( ! PSource_Chat_System::eligible( (int) $user->ID ) ) continue; ?>
+							<option value="<?php echo esc_attr( $user->ID ); ?>" <?php selected( in_array( (int) $user->ID, PSource_Chat_System::recipients(), true ) ); ?>><?php echo esc_html( $user->display_name . ' (@' . $user->user_login . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</td>
+			</tr>
 		</table>
 	</fieldset>
 	<?php

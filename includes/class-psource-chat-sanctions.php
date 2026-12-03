@@ -6,6 +6,7 @@ defined( 'ABSPATH' ) || exit;
 
 class PSource_Chat_Sanctions {
 	const SCHEMA_VERSION = '2';
+	private static $hidden_targets_cache = array();
 
 	public static function boot() {
 		add_action( 'plugins_loaded', array( __CLASS__, 'install' ), 1 );
@@ -15,6 +16,91 @@ class PSource_Chat_Sanctions {
 		add_action( 'admin_post_psource_chat_sanction_save', array( __CLASS__, 'save_from_admin' ) );
 		add_action( 'admin_post_psource_chat_sanction_remove', array( __CLASS__, 'remove_from_admin' ) );
 		add_action( 'admin_post_psource_chat_sanction_remove_ip', array( __CLASS__, 'remove_ip_from_admin' ) );
+		add_action( 'admin_post_psource_chat_moderation_policy', array( __CLASS__, 'save_policy' ) );
+	}
+
+	/**
+	 * Load the current site's muted identities for message visibility.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function hidden_targets() {
+		global $wpdb, $psource_chat;
+		$policy = get_option( 'psource_chat_mute_visibility', 'block' );
+		if ( $policy === 'block' ) {
+			return array( 'users' => array(), 'ips' => array() );
+		}
+		if ( $policy !== 'hide' ) {
+			error_log( 'PS Chat: invalid mute visibility policy.' );
+			return new WP_Error( 'sanctions_unavailable', __( 'Die Moderation ist nicht verfügbar.', 'psource-chat' ) );
+		}
+		$cache_key = get_current_blog_id();
+		if ( isset( self::$hidden_targets_cache[ $cache_key ] ) ) {
+			return self::$hidden_targets_cache[ $cache_key ];
+		}
+		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
+			return new WP_Error( 'sanctions_unavailable', __( 'Die Moderation ist nicht verfügbar.', 'psource-chat' ) );
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			'SELECT user_id, ip_address FROM ' . self::table() . " WHERE blog_id=%d AND kind='mute' AND (expires_at=0 OR expires_at>%d)",
+			get_current_blog_id(), time()
+		) );
+		if ( $wpdb->last_error ) {
+			error_log( 'PS Chat: muted message visibility lookup failed: ' . $wpdb->last_error );
+			return new WP_Error( 'sanctions_unavailable', __( 'Die Moderation ist nicht verfügbar.', 'psource-chat' ) );
+		}
+		$targets = array( 'users' => array(), 'ips' => array() );
+		foreach ( $rows as $row ) {
+			if ( (int) $row->user_id > 0 && ! $psource_chat->chat_session_user_allowed( (int) $row->user_id ) ) {
+				$targets['users'][] = md5( (string) (int) $row->user_id );
+			} elseif ( (int) $row->user_id === 0 && filter_var( $row->ip_address, FILTER_VALIDATE_IP ) && ! $psource_chat->chat_session_ip_allowed( $row->ip_address ) ) {
+				$targets['ips'][] = inet_ntop( inet_pton( $row->ip_address ) );
+			}
+		}
+		sort( $targets['users'] );
+		sort( $targets['ips'] );
+		self::$hidden_targets_cache = array( $cache_key => $targets );
+		return $targets;
+	}
+
+	/**
+	 * @param object $row Stored message.
+	 * @param array $targets Current hidden identities.
+	 * @return bool
+	 */
+	public static function message_hidden( $row, $targets ) {
+		if ( isset( $row->user_type, $row->auth_hash ) && $row->user_type === 'wordpress' && in_array( $row->auth_hash, $targets['users'], true ) ) {
+			return true;
+		}
+
+		return ! empty( $row->ip_verified ) && ! empty( $row->ip_address )
+			&& filter_var( $row->ip_address, FILTER_VALIDATE_IP )
+			&& in_array( inet_ntop( inet_pton( $row->ip_address ) ), $targets['ips'], true );
+	}
+
+	/** @return string|WP_Error */
+	public static function visibility_token() {
+		$targets = self::hidden_targets();
+		if ( is_wp_error( $targets ) ) {
+			return $targets;
+		}
+		return hash( 'sha256', serialize( $targets ) );
+	}
+
+	public static function save_policy() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung.', 'psource-chat' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'psource_chat_moderation_policy' );
+		$policy = isset( $_POST['mute_visibility'] ) && is_string( $_POST['mute_visibility'] ) ? wp_unslash( $_POST['mute_visibility'] ) : '';
+		if ( ! in_array( $policy, array( 'block', 'hide' ), true ) ) {
+			wp_die( esc_html__( 'Die Moderationsstufe ist ungültig.', 'psource-chat' ), '', array( 'response' => 400 ) );
+		}
+		if ( ! update_option( 'psource_chat_mute_visibility', $policy, false ) && get_option( 'psource_chat_mute_visibility', 'block' ) !== $policy ) {
+			wp_die( esc_html__( 'Die Moderationsstufe konnte nicht gespeichert werden.', 'psource-chat' ), '', array( 'response' => 500 ) );
+		}
+		self::$hidden_targets_cache = array();
+		self::admin_redirect( 'saved' );
 	}
 
 	private static function table() {
@@ -194,6 +280,7 @@ class PSource_Chat_Sanctions {
 			error_log( 'PS Chat: IP sanction save failed: ' . $wpdb->last_error );
 			return new WP_Error( 'sanction_save_failed', __( 'Die Sperre konnte nicht gespeichert werden.', 'psource-chat' ) );
 		}
+		self::$hidden_targets_cache = array();
 		return true;
 	}
 
@@ -257,6 +344,7 @@ class PSource_Chat_Sanctions {
 			error_log( 'PS Chat: sanction save failed: ' . $wpdb->last_error );
 			return new WP_Error( 'sanction_save_failed', __( 'Die Sperre konnte nicht gespeichert werden.', 'psource-chat' ) );
 		}
+		self::$hidden_targets_cache = array();
 		return true;
 	}
 
@@ -296,6 +384,7 @@ class PSource_Chat_Sanctions {
 			error_log( 'PS Chat: sanction removal failed: ' . $wpdb->last_error );
 			wp_die( esc_html__( 'Die Sperre konnte nicht aufgehoben werden.', 'psource-chat' ), '', array( 'response' => 500, 'back_link' => true ) );
 		}
+		self::$hidden_targets_cache = array();
 		self::admin_redirect( 'removed' );
 	}
 
@@ -311,6 +400,7 @@ class PSource_Chat_Sanctions {
 			error_log( 'PS Chat: IP sanction removal failed: ' . $wpdb->last_error );
 			wp_die( esc_html__( 'Die Sperre konnte nicht aufgehoben werden.', 'psource-chat' ), '', array( 'response' => 500, 'back_link' => true ) );
 		}
+		self::$hidden_targets_cache = array();
 		self::admin_redirect( 'removed' );
 	}
 
@@ -329,6 +419,16 @@ class PSource_Chat_Sanctions {
 			<h1><?php esc_html_e( 'Chat-Sperren', 'psource-chat' ); ?></h1>
 			<p><?php esc_html_e( 'Diese Sperren gelten nur für diese Website, auch für den gemeinsamen Netzwerk-Chat.', 'psource-chat' ); ?></p>
 			<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=chat_settings_panel_global#psource_chat_blocked_ip_addresses_panel' ) ); ?>"><?php esc_html_e( 'Vorhandene IP- und E-Mail-Sperrlisten verwalten', 'psource-chat' ); ?></a></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="psource_chat_moderation_policy">
+				<?php wp_nonce_field( 'psource_chat_moderation_policy' ); ?>
+				<label for="psource-chat-mute-visibility"><?php esc_html_e( 'Stufe für Stummschaltungen', 'psource-chat' ); ?></label>
+				<select id="psource-chat-mute-visibility" name="mute_visibility">
+					<option value="block" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'block' ); ?>><?php esc_html_e( 'Schreiben sperren', 'psource-chat' ); ?></option>
+					<option value="hide" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'hide' ); ?>><?php esc_html_e( 'Schreiben sperren und vorhandene Nachrichten bis zur Aufhebung ausblenden', 'psource-chat' ); ?></option>
+				</select>
+				<?php submit_button( __( 'Moderationsstufe speichern', 'psource-chat' ), 'secondary', 'submit', false ); ?>
+			</form>
 			<?php if ( isset( $_GET['notice'] ) && in_array( $_GET['notice'], array( 'saved', 'removed' ), true ) ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Die Sperrliste wurde aktualisiert.', 'psource-chat' ); ?></p></div>
 			<?php endif; ?>

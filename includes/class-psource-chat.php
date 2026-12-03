@@ -33,6 +33,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		var $chat_performance = array(); // Contains information related to execution time, memory usage and other performance metrics
 
 		var $chat_sessions = array(); // Contains all active user chat_sessions known.
+		var $revoked_system_sessions = array();
 		var $chat_sessions_meta = array(); // Contains all session meta information last_row, sessions_status, deleted rows, active users.
 		var $chat_user = array(); // Container for all user settings by chat_session. Things like if the chat window is minimized, sound on/off etc.
 		var $chat_auth = array(); // Container global information for how user is authenticated, avatar src, name, ID, user_hash.
@@ -519,6 +520,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 							$chat_session_merge = wp_parse_args( $chat_session, $chat_session_transient );
 							$chat_session_merge['blog_id'] = $chat_session_transient['blog_id'];
 							if ( ! psource_chat_session_access( $chat_session_merge ) ) {
+								if ( PSource_Chat_System::is_system_session( $chat_id ) ) {
+									$this->revoked_system_sessions[ $chat_id ] = true;
+									continue;
+								}
 								wp_send_json( array( 'errorStatus' => true, 'errorText' => __( 'Kein Zugriff auf diesen Chatraum.', 'psource-chat' ) ), 403 );
 							}
 							if ( ( ! empty( $chat_session_merge ) ) && ( is_array( $chat_session_merge ) ) ) {
@@ -1107,6 +1112,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'allowed_user_ids'               => array(),
 				'reports_enabled'                => 'disabled',
 				'reports_category'               => '',
+				'reports_system_recipients'      => array(),
 				'reports_reasons'                => array( __( 'Belästigung', 'psource-chat' ), __( 'Spam', 'psource-chat' ), __( 'Sonstiger Verstoß', 'psource-chat' ) ),
 				'blocked_admin_urls_action'      => 'exclude',
 				'blocked_admin_urls'             => array(),
@@ -2662,6 +2668,25 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					// Split off the Banned section since it goes into its own options key
 					if ( $chat_section == "global" ) {
 
+						if ( isset( $chat_settings['reports_system_recipients'] ) ) {
+							$selected = $chat_settings['reports_system_recipients'];
+							if ( ! is_array( $selected ) ) {
+								$this->_admin_notice_messages['invalid-report-settings'] = __( 'Die Empfänger der Systemnachrichten sind ungültig.', 'psource-chat' );
+								$this->_admin_notice_messages_key = 'invalid-report-settings';
+								return;
+							}
+							$recipients = array();
+							foreach ( $selected as $user_id ) {
+								if ( $user_id === '' ) continue;
+								if ( ! is_string( $user_id ) || ! preg_match( '/^[1-9][0-9]*$/D', $user_id ) || ! PSource_Chat_System::eligible( (int) $user_id ) ) {
+									$this->_admin_notice_messages['invalid-report-settings'] = __( 'Bitte nur Administratoren oder Chat-Moderatoren dieser Website als Empfänger auswählen.', 'psource-chat' );
+									$this->_admin_notice_messages_key = 'invalid-report-settings';
+									return;
+								}
+								$recipients[] = (int) $user_id;
+							}
+							$chat_settings['reports_system_recipients'] = array_values( array_unique( $recipients ) );
+						}
 						if ( isset( $chat_settings['reports_reasons'] ) ) {
 							if ( ! is_string( $chat_settings['reports_reasons'] ) ) {
 								$this->_admin_notice_messages['invalid-report-settings'] = __( 'Die Meldegründe sind ungültig.', 'psource-chat' );
@@ -5163,6 +5188,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$chat_header_actions .= '<li class="psource-chat-action-item psource-chat-actions-settings" style="' . $chat_style_settings . '"><a href="#" class="psource-chat-actions-settings-button" role="button" aria-label="' . esc_attr__( 'Chat-Einstellungen', 'psource-chat' ) . '"><span class="psource-chat-icon-settings"></span></a>' . $chat_action_menu . '</li>';
 
 			if ( $chat_session['session_type'] === 'private'
+				&& ! PSource_Chat_System::is_system_session( $chat_session['id'] )
 				&& $this->get_option( 'private_invites_enabled', 'site' ) === 'enabled'
 				&& is_user_logged_in()
 				&& isset( $this->chat_auth['type'], $this->chat_auth['auth_hash'] )
@@ -5385,6 +5411,13 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 */
 		function chat_session_build_row( $row, $chat_session ) {
 
+			if ( class_exists( 'PSource_Chat_Sanctions' ) ) {
+				$hidden_targets = PSource_Chat_Sanctions::hidden_targets();
+				if ( is_wp_error( $hidden_targets ) || PSource_Chat_Sanctions::message_hidden( $row, $hidden_targets ) ) {
+					$row_id = 'psource-chat-row-' . strtotime( $row->timestamp ) . '-' . $row->id;
+					return '<div id="' . esc_attr( $row_id ) . '" class="psource-chat-row psource-chat-row-muted" role="article">' . esc_html__( 'Nachricht vorübergehend ausgeblendet.', 'psource-chat' ) . '</div>';
+				}
+			}
 			$message = stripslashes( $row->message );
 
 			$row_class = "psource-chat-row";
@@ -5506,7 +5539,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			$can_have_sanction_actions = isset( $row->user_type, $row->auth_hash ) && $chat_session['session_type'] !== 'log'
 				&& ( $row->user_type === 'wordpress' || ( $row->user_type === 'public_user' && $this->ip_moderation_schema_ready && ! empty( $row->ip_verified ) ) );
-			$can_have_report_action = $this->get_option( 'reports_enabled', 'global' ) === 'enabled' && $chat_session['session_type'] !== 'log' && isset( $row->auth_hash );
+			$can_have_report_action = $this->get_option( 'reports_enabled', 'global' ) === 'enabled' && $chat_session['session_type'] !== 'log' && isset( $row->auth_hash ) && ( ! isset( $row->user_type ) || $row->user_type !== 'system' );
 			if ( $chat_session['box_moderator_footer'] == "enabled" || $can_have_sanction_actions || $can_have_report_action ) {
 
 				$row_text .= '<ul class="psource-chat-row-footer">';
@@ -6049,6 +6082,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			$reply_data['sessions'] = array();
 			$reply_data['invites']  = array();
+			foreach ( $this->revoked_system_sessions as $chat_id => $unused ) {
+				$reply_data['sessions'][ $chat_id ] = array( 'meta' => array( 'session-status' => 'yes' ) );
+			}
 
 			if ( isset( $_POST['timers'] ) ) {
 				$timers = $_POST['timers'];
@@ -6894,6 +6930,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				INNER JOIN {$table} AS invite_to ON invite_from.chat_id = invite_to.chat_id
 					AND invite_to.blog_id = invite_from.blog_id AND invite_to.session_type = %s AND invite_to.auth_hash = %s
 				WHERE invite_from.blog_id = %d AND invite_from.session_type = %s AND invite_from.auth_hash = %s
+					AND invite_from.chat_id NOT LIKE 'private-ps-system-%%'
 					AND NOT EXISTS (SELECT 1 FROM {$table} AS other_invite
 						WHERE other_invite.blog_id = invite_from.blog_id AND other_invite.chat_id = invite_from.chat_id
 						AND other_invite.session_type = %s AND other_invite.auth_hash NOT IN (%s, %s))
@@ -7077,6 +7114,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		}
 
 		function chat_private_invite_authorize_request( $chat_id ) {
+			if ( PSource_Chat_System::is_system_session( $chat_id ) ) {
+				wp_send_json_error( array( 'message' => __( 'Die Empfänger des Systemchats werden in den Einstellungen festgelegt.', 'psource-chat' ) ), 403 );
+			}
 			if ( ! is_user_logged_in() || empty( $this->chat_auth['auth_hash'] ) || ! isset( $this->chat_auth['type'] ) || $this->chat_auth['type'] !== 'wordpress' ) {
 				wp_send_json_error( array( 'message' => __( 'Du musst angemeldet sein, um Personen einzuladen.', 'psource-chat' ) ), 403 );
 			}
@@ -7738,7 +7778,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						$atts['session_type']         = 'private';
 						$atts['box_moderator_footer'] = 'disabled';
 						//$atts['box_title']				= __('Private', 'psource-chat') .'<span class="psource-chat-private-attendees"></span>';
-						$atts['box_title'] = __( '(P)', 'psource-chat' ) .'<span class="psource-chat-private-attendees"></span>';
+						$atts['box_title'] = PSource_Chat_System::is_system_session( $invite_chat['chat_id'] )
+							? __( 'System', 'psource-chat' )
+							: __( '(P)', 'psource-chat' ) . '<span class="psource-chat-private-attendees"></span>';
 
 						if ( ! isset( $invite_chat['message']['invite-status'] ) ) {
 							$invite_chat['message']['invite-status'] = "pending";
@@ -7909,6 +7951,13 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		function chat_session_update_meta_log( $chat_session, $meta_data = array() ) {
 			global $wpdb;
 
+			if ( class_exists( 'PSource_Chat_Sanctions' ) ) {
+				$visibility = PSource_Chat_Sanctions::visibility_token();
+				$meta_data['mute-visibility'] = is_wp_error( $visibility ) ? 'unavailable' : $visibility;
+				if ( is_wp_error( $visibility ) ) {
+					$meta_data['mute-visibility-error'] = __( 'Die Moderation ist nicht verfügbar. Nachrichten bleiben vorübergehend ausgeblendet.', 'psource-chat' );
+				}
+			}
 			if ( ! isset( $meta_data['deleted-rows'] ) ) {
 				$meta_data['deleted-rows'] = $this->chat_session_get_meta( $chat_session, 'deleted_rows' );
 			}
@@ -8039,8 +8088,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$sql_str = $wpdb->prepare( "SELECT invites.name, invites.avatar, invites.moderator, invites.user_type, invites.auth_hash, invites.archived, invites.message, users.last_polled FROM " . PSOURCE_Chat::tablename( 'message' ) . " as invites LEFT JOIN " . PSOURCE_Chat::tablename( 'users' ) . " as users ON invites.auth_hash=users.auth_hash AND invites.blog_id=users.blog_id AND invites.chat_id=users.chat_id WHERE invites.blog_id = %d AND invites.chat_id=%s AND invites.session_type=%s", 0, $chat_session['id'], 'invite' );
 
 				$users = $wpdb->get_results( $sql_str );
+				$system_recipients = PSource_Chat_System::is_system_session( $chat_session['id'] ) ? PSource_Chat_System::recipient_hashes() : null;
 				if ( ( $users ) && ( count( $users ) ) ) {
 					foreach ( $users as $user ) {
+						if ( is_array( $system_recipients ) && ! in_array( $user->auth_hash, $system_recipients, true ) ) {
+							continue;
+						}
 
 						$_tmp = array();
 						//$_tmp['id'] 			= $user->id;

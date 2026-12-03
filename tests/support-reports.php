@@ -69,12 +69,20 @@ class PSource_Chat_Support {
 	public static function rate_limit( $key, $maximum, $seconds ) { return $GLOBALS['rate_ok'] ? true : new WP_Error( 'rate', 'rate limit' ); }
 }
 class PSource_Chat_Sanctions {
+	public static function hidden_targets() { return $GLOBALS['hidden_targets']; }
+	public static function message_hidden( $row, $targets ) { return in_array( $row->id, $targets['ids'], true ); }
 	public static function is_site_moderator() { return $GLOBALS['site_moderator']; }
 	public static function save( $user_id, $kind, $minutes, $read, $reason ) {
 		$GLOBALS['sanction'] = array( $user_id, $kind, $minutes, $read, $reason );
 		return true;
 	}
 	public static function save_ip( $ip, $kind, $minutes, $read, $reason ) { return true; }
+}
+class PSource_Chat_System {
+	public static function notify() {
+		$GLOBALS['system_notifications']++;
+		return $GLOBALS['system_ok'] ? true : new WP_Error( 'system_failure', 'System notification failed' );
+	}
 }
 class PSOURCE_Chat {
 	public $chat_auth;
@@ -124,11 +132,14 @@ $GLOBALS['participant'] = true;
 $GLOBALS['group_member'] = true;
 $GLOBALS['rate_ok'] = true;
 $GLOBALS['reply_ok'] = true;
+$GLOBALS['system_ok'] = true;
+$GLOBALS['system_notifications'] = 0;
 $GLOBALS['ticket_count'] = 0;
 $GLOBALS['ticket_blog'] = 1;
 $GLOBALS['support_staff'] = true;
 $GLOBALS['site_moderator'] = false;
 $GLOBALS['options'] = array();
+$GLOBALS['hidden_targets'] = array( 'ids' => array() );
 $GLOBALS['wpdb'] = new Report_Test_DB();
 $GLOBALS['psource_chat'] = new PSOURCE_Chat();
 $session = array( 'id' => 'room', 'blog_id' => 1, 'session_type' => 'site', 'login_options' => array( 'subscriber' ) );
@@ -156,12 +167,24 @@ $GLOBALS['can_read'] = true;
 $GLOBALS['password_required'] = true;
 check_report( ! PSource_Chat_Reports::can_report( $page ), 'A password-protected post requires the correct password.' );
 $GLOBALS['password_required'] = false;
+$context_method = new ReflectionMethod( 'PSource_Chat_Reports', 'context' );
+$context_method->setAccessible( true );
+$GLOBALS['hidden_targets']['ids'] = array( 7 );
+check_report( is_wp_error( $context_method->invoke( null, $session, 7 ) ), 'A hidden message must not be reportable.' );
+$GLOBALS['hidden_targets']['ids'] = array( 100, 200 );
+$filtered = $context_method->invoke( null, $session, 7 );
+check_report( count( $filtered['rows'] ) === 39, 'Hidden messages must not appear in newly saved report context.' );
+$GLOBALS['hidden_targets'] = new WP_Error( 'sanctions_unavailable' );
+check_report( is_wp_error( $context_method->invoke( null, $session, 7 ) ), 'Context must fail closed when visibility is unavailable.' );
+$GLOBALS['hidden_targets'] = array( 'ids' => array() );
+$GLOBALS['wpdb']->queries = array();
 $GLOBALS['psource_chat']->options['reports_category'] = '0:999';
 check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 0 ) ) && $GLOBALS['ticket_count'] === 0, 'An invalid category must not fall back to another category.' );
 $GLOBALS['psource_chat']->options['reports_category'] = '0:4';
 check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 2 ) ), 'Invalid report reasons are rejected.' );
 $result = PSource_Chat_Reports::submit( $session, 7, 0 );
 check_report( ! is_wp_error( $result ) && $result['ticket_id'] === 77, 'A valid report creates a ticket.' );
+check_report( $GLOBALS['system_notifications'] === 1, 'A successful report sends a system notification.' );
 check_report( $GLOBALS['ticket_args']['user_id'] === 100 && strpos( $GLOBALS['ticket_args']['message'], 'Reported' ) === false, 'The ticket belongs to the reporter and its public message excludes private chat content.' );
 check_report( $GLOBALS['reply_args']['is_internal'] === 1 && strpos( $GLOBALS['reply_args']['message'], 'Reported' ) === false, 'The note contains no confidential chat content.' );
 check_report( count( $GLOBALS['report_meta']['rows'] ) === 41 && strpos( implode( "\n", $GLOBALS['report_meta']['rows'] ), 'Reported' ) !== false, 'The complete bounded context is stored in protected report metadata.' );
@@ -223,4 +246,8 @@ check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 0 ) ) && $
 check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 0 ) ) && $GLOBALS['ticket_count'] === 2, 'A partial failure must not create duplicate tickets.' );
 PSource_Chat_Reports::delete_report_data( 77, (object) array( 'blog_id' => 1 ) );
 check_report( $GLOBALS['report_meta'] === null && $GLOBALS['options'] === array(), 'Deleting a ticket removes its private context and deduplication marker.' );
+$GLOBALS['reply_ok'] = true;
+$GLOBALS['system_ok'] = false;
+check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 0 ) ) && $GLOBALS['ticket_count'] === 3, 'A system notification failure must be reported after ticket creation.' );
+check_report( is_wp_error( PSource_Chat_Reports::submit( $session, 7, 0 ) ) && $GLOBALS['ticket_count'] === 3, 'A failed notification must not create duplicate tickets.' );
 echo "Support report checks passed.\n";

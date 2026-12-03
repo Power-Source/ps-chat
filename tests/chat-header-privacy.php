@@ -3,6 +3,7 @@
  * Run with: php tests/chat-header-privacy.php
  */
 define( 'ABSPATH', __DIR__ . '/' );
+require dirname( __DIR__ ) . '/includes/class-psource-chat-system.php';
 
 function __( $text, $domain = '' ) { return $text; }
 function esc_attr__( $text, $domain = '' ) { return esc_attr( $text ); }
