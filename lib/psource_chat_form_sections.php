@@ -2307,6 +2307,50 @@ function psource_chat_form_section_bottom_corner( $form_section = 'site' ) {
 }
 
 
+function psource_chat_form_section_push() {
+	$network_admin = is_multisite() && is_network_admin();
+	$active = is_multisite() ? get_site_option( 'active_sitewide_plugins', array() ) : array();
+	$network_active = is_array( $active ) && isset( $active[ plugin_basename( dirname( __DIR__ ) . '/psource-chat.php' ) ] );
+	$network_options = $network_active ? get_site_option( 'psource-chat-global', array() ) : array();
+	$locked = $network_active && ! $network_admin && ( ! is_array( $network_options ) || empty( $network_options['push_network'] )
+		|| $network_options['push_network'] !== 'enabled' || empty( $network_options['push_site_override'] ) || $network_options['push_site_override'] !== 'enabled' );
+	$options = $network_admin ? get_site_option( 'psource-chat-global', array() ) : get_option( 'psource-chat-global', array() );
+	$options = is_array( $options ) ? $options : array();
+	?>
+	<fieldset>
+		<legend><?php esc_html_e( 'PSOURCE Push Management', 'psource-chat' ); ?></legend>
+		<p><?php esc_html_e( 'Benötigt das aktivierte Web-Push-Tool im PSOURCE Manager. Mitglieder verwalten ihre Abonnements über [psource_push_management_settings].', 'psource-chat' ); ?></p>
+		<?php if ( $locked ) : ?>
+			<p><?php esc_html_e( 'Die Netzwerkverwaltung steuert die Chat-Push-Kanäle zentral.', 'psource-chat' ); ?></p>
+		<?php endif; ?>
+		<?php if ( $network_admin && $network_active ) : ?>
+			<?php foreach ( array( 'push_network' => __( 'Chat-Push im Netzwerk erlauben', 'psource-chat' ), 'push_site_override' => __( 'Unterseiten dürfen Chat-Push-Einstellungen überschreiben', 'psource-chat' ) ) as $key => $label ) : ?>
+				<p><label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+				<select id="<?php echo esc_attr( $key ); ?>" name="chat[<?php echo esc_attr( $key ); ?>]">
+					<option value="disabled" <?php selected( isset( $options[$key] ) ? $options[$key] : 'disabled', 'disabled' ); ?>><?php esc_html_e( 'Deaktiviert', 'psource-chat' ); ?></option>
+					<option value="enabled" <?php selected( isset( $options[$key] ) ? $options[$key] : 'disabled', 'enabled' ); ?>><?php esc_html_e( 'Aktiviert', 'psource-chat' ); ?></option>
+				</select></p>
+			<?php endforeach; ?>
+		<?php endif; ?>
+		<?php foreach ( array( 'push_site' => __( 'Website-Chat', 'psource-chat' ), 'push_private' => __( 'Private Chats und Einladungen', 'psource-chat' ), 'push_network_site' => __( 'Netzwerk-Chat', 'psource-chat' ), 'push_group' => __( 'Gruppenchats', 'psource-chat' ), 'push_page' => __( 'Beitrags- und Seitenchats', 'psource-chat' ), 'push_widget' => __( 'Widgetchats', 'psource-chat' ), 'push_dashboard' => __( 'Dashboardchats', 'psource-chat' ) ) as $key => $label ) : ?>
+			<?php $value = isset( $options[$key] ) ? $options[$key] : ( $network_active && ! $network_admin ? 'inherit' : 'disabled' ); ?>
+			<p><label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+			<select id="<?php echo esc_attr( $key ); ?>" name="chat[<?php echo esc_attr( $key ); ?>]" <?php disabled( $locked ); ?>>
+				<?php if ( $network_active && ! $network_admin ) : ?>
+					<option value="inherit" <?php selected( $value, 'inherit' ); ?>><?php esc_html_e( 'Netzwerkeinstellung verwenden', 'psource-chat' ); ?></option>
+				<?php endif; ?>
+				<option value="disabled" <?php selected( $value, 'disabled' ); ?>><?php esc_html_e( 'Deaktiviert', 'psource-chat' ); ?></option>
+				<option value="enabled" <?php selected( $value, 'enabled' ); ?>><?php esc_html_e( 'Aktiviert', 'psource-chat' ); ?></option>
+			</select></p>
+		<?php endforeach; ?>
+		<?php if ( ! $network_admin ) : ?>
+			<p><label for="push_destination"><?php esc_html_e( 'Zielseite für Chat-Benachrichtigungen (Seiten-ID, 0 für Startseite)', 'psource-chat' ); ?></label>
+			<input id="push_destination" type="number" min="0" step="1" name="chat[push_destination]" value="<?php echo esc_attr( isset( $options['push_destination'] ) ? $options['push_destination'] : 0 ); ?>"></p>
+		<?php endif; ?>
+	</fieldset>
+	<?php
+}
+
 function psource_chat_form_section_tinymce_button_roles( $form_section = 'global' ) {
 	global $psource_chat, $wp_roles;
 	?>
@@ -2388,6 +2432,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 				'hide' => __( 'Nachricht ausblenden', 'psource-chat' ),
 				'mute' => __( 'Stummschalten', 'psource-chat' ),
 				'ban' => __( 'Bannmenü', 'psource-chat' ),
+				'status' => __( 'Eigenen Chat-Status ändern', 'psource-chat' ),
 			);
 			foreach ( array( 'wordpress' => __( 'Mitglieder', 'psource-chat' ), 'public_user' => __( 'Gäste', 'psource-chat' ) ) as $type => $label ) :
 				$available = $type === 'wordpress' ? array_keys( $context_labels ) : array( 'report', 'hide', 'mute', 'ban' );
@@ -2400,6 +2445,7 @@ function psource_chat_users_list( $form_section = 'page' ) {
 				<?php endforeach; ?>
 			<?php endforeach; ?>
 			<p class="description"><?php esc_html_e( 'Aktionen erscheinen nur mit den erforderlichen Rechten. Moderation und Meldung benötigen eine vorhandene Nachricht; Gast-Sperren zusätzlich eine verifizierte IP-Adresse.', 'psource-chat' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Die Statusänderung erscheint nur am eigenen Eintrag angemeldeter Mitglieder.', 'psource-chat' ); ?></p>
 		</td>
 		<td class="chat-help-column"></td>
 	</tr>

@@ -374,7 +374,8 @@ if ( ! class_exists( 'PSOURCEChat_Session_Messages_Table' ) ) {
 			} else {
 				$chat_user_moderator_class = '';
 			}
-			echo '<span class="chat-user-avatar ' . $chat_user_moderator_class . '">' . get_avatar( $item->avatar, 32 ) . '</span><span class="chat-user-name ' . $chat_user_moderator_class . '">' . $item->name . '</span><br /><span class="chat-ip-address ' . $chat_user_moderator_class . '">' . $item->ip_address . '</span>';
+			$avatar_url = PSource_Chat_Avatar::get_record_avatar( $item, 32 );
+			echo '<span class="chat-user-avatar ' . $chat_user_moderator_class . '"><img src="' . PSource_Chat_Avatar::escape_avatar_url( $avatar_url ) . '" alt="' . esc_attr( $item->name ) . '" width="32" height="32" class="avatar avatar-32 photo" /></span><span class="chat-user-name ' . $chat_user_moderator_class . '">' . $item->name . '</span><br /><span class="chat-ip-address ' . $chat_user_moderator_class . '">' . $item->ip_address . '</span>';
 		}
 
 		function column_status( $item ) {
@@ -545,6 +546,9 @@ if ( ! class_exists( 'PSOURCEChat_Session_Messages_Table' ) ) {
 				$items_params   = array_merge( $query_params, array( intval( $per_page ), intval( $page_offset ) ) );
 				$items_prepared = call_user_func_array( array( $wpdb, 'prepare' ), array_merge( array( $items_sql ), $items_params ) );
 				$this->items    = $wpdb->get_results( $items_prepared );
+				if ( is_array( $this->items ) ) {
+					PSource_Chat_Avatar::prime_user_ids( $this->items );
+				}
 			}
 
 			$this->set_pagination_args( array(

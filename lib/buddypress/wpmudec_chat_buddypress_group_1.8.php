@@ -196,6 +196,10 @@ class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
 			bp_core_add_message( __( 'Die mobilen Styles sind ungültig. Die Einstellungen wurden nicht gespeichert.', 'psource-chat' ), 'error' );
 			return false;
 		}
+		if ( isset( $_POST['chat']['push_group_instance'] ) && ! in_array( $_POST['chat']['push_group_instance'], array( 'enabled', 'disabled' ), true ) ) {
+			bp_core_add_message( __( 'Die Push-Einstellung ist ungültig.', 'psource-chat' ), 'error' );
+			return false;
+		}
 
 		// Controls our menu visibility. See the __construct logic.
 		if ( ( isset( $_POST[ self::settings_slug . '_enable' ] ) ) && ( $_POST[ self::settings_slug . '_enable' ] == "on" ) ) {

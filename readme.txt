@@ -6,17 +6,17 @@ Requires CP: 2.7
 Tested up to: 7.1.0
 ClassicPress: 2.7.4
 Stable tag: 1.1.7
-Requires PHP: 8.0
+Requires PHP: 8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Erlaube Deinen Usern, mit Dir oder anderen Usern zu chatten. Inkl. Gruppenchats. Keine Drittanbieter, keine externen Abo-Kosten!
+Erlaube Deinen Usern, mit Dir oder anderen Usern zu chatten. Inkl. Gruppenchats und optionalen Browser-Benachrichtigungen.
 
 == Description ==
 
 # PS Chat – Selbstgehosteter ClassicPress‑Chat
 
-PS Chat ist ein leistungsfähiges, komplett selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Direktnachrichten, Gruppen‑Chats (BuddyPress), Medien‑Einbettungen und eine moderne Emoji‑Auswahl – ohne externe Dienste.
+PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Direktnachrichten, Gruppen‑Chats (BuddyPress), Medien‑Einbettungen und eine moderne Emoji‑Auswahl. Optionale Browser-Benachrichtigungen über den PSOURCE Manager nutzen die Push-Dienste der Browserhersteller.
 
 ## Highlights
 
@@ -40,6 +40,15 @@ PS Chat ist ein leistungsfähiges, komplett selbstgehostetes Chat‑Plugin für 
 - Performance: Transienten, leichtgewichtige Polling‑Endpunkte
 
 == ChangeLog ==
+
+= 1.1.8 =
+* Integration: Optionale Anbindung an PSOURCE Push Management für Website-, Netzwerk-, Beitrags-, Seiten-, Widget-, Dashboard-, private und Gruppenchats mit zentraler Abo-Verwaltung und Netzwerksteuerung
+* Push: Private Nachrichten und Einladungen öffnen den zugehörigen Chat; Widget- und Beitragschat-Instanzen können einzeln von Push ausgenommen werden
+* Entwickler: Aktionen nach erfolgreichem Speichern regulärer Chatnachrichten und privater Einladungen ergänzt
+* Voraussetzungen: PHP 8.2 oder neuer für das gesamte Plugin erforderlich
+* Benutzerliste: Eigenen Chat-Status über das Teilnehmermenü ändern, wenn die Aktion aktiviert ist
+* Benutzerliste: Teilnehmermenü zusätzlich per Rechtsklick oder langem Drücken öffnen
+* Fix: Einheitliche aktuelle Profilbilder für Mitglieder in Nachrichten, Teilnehmerlisten und Einladungen; PS Community hat Vorrang
 
 = 1.1.7 =
 * Fix: Schwebende Chats werden neu angeordnet und bei Platzmangel in Tabs gruppiert, sofern die Gruppierung aktiviert ist

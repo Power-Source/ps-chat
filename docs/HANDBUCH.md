@@ -9,7 +9,10 @@ Community, Inhalte, Gruppen und Support. Die Bedienung erfolgt im Backend über
 ## Voraussetzungen und Installation
 
 - ClassicPress 2.7 oder neuer oder WordPress 5.0 oder neuer
-- PHP 8.0 oder neuer
+- PHP 8.2 oder neuer
+
+Ab Version 1.1.8 benötigt das gesamte Plugin PHP 8.2 oder neuer. Prüfe vor
+einem Update die PHP-Version Deiner Website und aktualisiere sie gegebenenfalls.
 
 Installiere PS Chat über **Plugins → Installieren** oder kopiere den Ordner
 `ps-chat` nach `wp-content/plugins/`. Aktiviere das Plugin anschließend unter
@@ -26,6 +29,77 @@ PS Chat kann mehrere Chat-Instanzen gleichzeitig bereitstellen:
 - **Private Chats:** Direkte Gespräche zwischen angemeldeten Benutzern.
 - **Gruppenchat:** Ein Raum für PS-Community- oder BuddyPress-Gruppen.
 - **Privater Supportchat:** Ein separater Gast-Supportchat über PS Support.
+
+## Browser-Benachrichtigungen
+
+PS Chat kann das optionale **PSOURCE Push Management** des PSOURCE Managers
+verwenden. Aktiviere dort unter **Tools → Web-Push** das Tool und richte
+anschließend unter **PS-Chat → Einstellungen** die gewünschten
+Chat-Kanäle ein. Standardmäßig sind sie deaktiviert. Bei Netzwerkaktivierung
+entscheidet die Netzwerkverwaltung über den Hauptschalter und darüber, ob
+Unterseiten die Kanalvorgaben ändern dürfen.
+
+Unterstützt werden Website- und Netzwerk-Chat, Beitrags- und Seitenchats,
+Widget- und Dashboardchats, private Einladungen und angenommene private Chats
+sowie Gruppenchats. In den
+Gruppenchat-Einstellungen unter **Erweitert** kann Push für die einzelne
+Gruppe deaktiviert werden; die übergeordneten Einstellungen müssen Push
+ebenfalls erlauben. Für jedes Chat-Widget gibt es eine entsprechende Auswahl
+unter **Design → Widgets**. Bei einem Beitrags- oder Seitenchat kann Push für
+die jeweilige Instanz mit `[chat push_instance="disabled"]` abgeschaltet
+werden. Ohne diesen Zusatz gelten die zentralen Einstellungen.
+
+Beitrags- und Seitenchats müssen als `[chat]` direkt im veröffentlichten,
+nicht passwortgeschützten Inhalt stehen, damit ihre aktuelle Konfiguration
+geprüft werden kann. Dynamisch durch andere Erweiterungen eingefügte Chats und
+mehrdeutige doppelte Chat-IDs innerhalb desselben Inhalts werden nicht
+berücksichtigt. Bei zusätzlichen, nicht bekannten Inhalts- oder Blockfiltern
+ist Push für diese Chats vorsorglich nicht verfügbar, da deren Sichtbarkeit im
+Hintergrund nicht zuverlässig bestimmt werden kann. Widgetchats müssen einem
+aktiven Widgetbereich zugeordnet sein;
+bei zusätzlichen Filtern für die Widget-Sichtbarkeit wird vorsichtshalber kein
+Push gesendet. Für Dashboardchats gilt das auch bei zusätzlichen Filtern für
+Chat-Standardoptionen, deren Benutzerkontext im Hintergrund nicht zuverlässig
+rekonstruiert werden kann. Der Netzwerk-Dashboardchat ist auf der Hauptseite
+des Netzwerks abonnierbar. Der separate Supportchat erzeugt keine
+Push-Benachrichtigungen.
+
+Füge auf einer für angemeldete Mitglieder erreichbaren Seite folgenden
+Shortcode ein:
+
+```text
+[psource_push_management_settings]
+```
+
+Mitglieder wählen dort die verfügbaren Kanäle aus, speichern ihre Auswahl und
+bestätigen die Browserfreigabe. Die Auswahl gilt für den jeweiligen Browser
+und die jeweilige Website. Private Chats erscheinen erst nach Annahme der
+Einladung; nach Annahme muss ihr Kanal separat abonniert werden. Dort können
+Kanäle auch wieder abgewählt werden.
+
+In den globalen Chat-Einstellungen kann eine veröffentlichte,
+nicht passwortgeschützte Zielseite über ihre ID ausgewählt werden; `0` führt
+zur Startseite. Auf dieser Seite muss der betreffende Chat auch erreichbar
+sein; dies gilt insbesondere für Widgets und private Chats. Ein Klick auf eine
+private Nachricht oder Einladung öffnet den zugehörigen Chat, sofern die
+Anmeldung und die Berechtigung noch bestehen. Beitragschats verlinken zum
+jeweiligen Beitrag, Gruppenchats zur Gruppe und Dashboardchats zum Dashboard.
+
+HTTPS, OpenSSL, ein geeigneter Browser und funktionierender WordPress- oder
+ClassicPress-Cron sind erforderlich. Browser-Push-Dienste werden technisch
+für die Zustellung benötigt. Vorschauen sind im Manager standardmäßig
+deaktiviert; bei Aktivierung können Inhalte auf Sperrbildschirmen sichtbar
+sein. Für den Abruf von Inhalt und Ziel muss das Mitglied angemeldet und
+weiterhin berechtigt sein. Ein geschlossener Tab ist möglich; bei vollständig
+beendetem Browser ist die Zustellung nicht garantiert.
+
+Zum Schutz der Privatsphäre sendet PS Chat keinen Push, wenn die
+Empfängerberechtigung im Hintergrund nicht zuverlässig geprüft werden kann.
+Das gilt insbesondere bei aktiven IP-Lesesperren auf der Website und bei
+unbekannten Filtern für den Chat-Zugriff. Nachrichten von eigenen
+Systemchats werden nicht über diese Anbindung verschickt.
+Weitere Informationen zur Einrichtung und zur Entwickler-API stehen im
+Manager-Handbuch `docs/WEB-PUSH.md`.
 
 ## Beitragschat einrichten
 
@@ -112,6 +186,14 @@ Teilnehmerliste links, rechts, oberhalb oder unterhalb der Nachrichten
 platzieren oder ausschalten. Außerdem stehen Avatar, Name oder beide zusammen
 zur Auswahl. Die Avatarform lässt sich auf rund oder eckig einstellen.
 
+Für angemeldete Mitglieder verwendet PS Chat überall das aktuelle Profilbild
+von PS Community, wenn das Plugin auf der Website oder netzwerkweit aktiv ist,
+das Avatar-Modul eingeschaltet und ein Community-Bild vorhanden ist.
+Andernfalls gilt das in WordPress bereitgestellte Profilbild einschließlich
+des dort eingestellten Standardbilds.
+Bei Gästen bleibt das für ihre Anmeldung verwendete Bild maßgeblich. Bereits
+angezeigte Nachrichten zeigen Änderungen nach dem erneuten Laden des Chats.
+
 ![Beispiel für die Einstellungen der Teilnehmerliste](images/admin-teilnehmerliste.png)
 
 ### Sichtbarkeit nach Rollen
@@ -133,9 +215,20 @@ deshalb keine Datenschutz- oder Zugriffssperre.
 
 Unter **Benutzerliste → Teilnehmer-Kontextmenü** lassen sich die angebotenen
 Aktionen getrennt für Mitglieder und Gäste auswählen. Das Menü erscheint an
-anderen Teilnehmern; die Namens- oder Avatar-Schaltfläche fügt weiterhin eine
-Erwähnung ein. Aktionen für Meldung und Moderation nutzen eine vorhandene,
-angezeigte Nachricht des Teilnehmers und die zugehörigen Berechtigungen.
+anderen Teilnehmern, sofern für deren Anmeldeart mindestens eine Aktion
+aktiviert ist. Öffne es über **⋯**, per Rechtsklick auf den Namen oder Avatar
+oder durch etwa 0,6 Sekunden langes Drücken auf dem Touchscreen. Ein kurzes
+Antippen oder Anklicken fügt weiterhin eine Erwähnung ein. Ist unter
+**Mitglieder** die Aktion **Eigenen Chat-Status ändern** aktiviert, können
+angemeldete Mitglieder über ihren eigenen Eintrag den Chat-Status auf Online,
+Abwesend oder Offline stellen. Der aktuelle Status ist hervorgehoben. Bei
+bereits gespeicherten Einstellungen muss die neue Aktion ausdrücklich
+aktiviert werden. Gäste können keinen Kontostatus ändern. Bei Abwesend oder
+Offline werden eingehende private Einladungen nicht angezeigt; laufende Chats
+werden dadurch nicht beendet.
+
+Aktionen für Meldung und Moderation nutzen eine
+vorhandene, angezeigte Nachricht des Teilnehmers und die zugehörigen Berechtigungen.
 Ohne solche Nachricht stehen sie nicht zur Verfügung; Gast-Sperren benötigen
 zusätzlich eine verifizierte IP-Adresse. Das Bannmenü verwendet dieselben
 serverseitigen Prüfungen wie die Nachrichtenleiste.
@@ -472,3 +565,18 @@ Chatname und Platzierung bleiben lokal einstellbar.
   Datenschutzinformationen festgelegt.
 - Aufbewahrung, Moderation und Löschung von Chat-Daten entsprechen dem
   eigenen Datenschutzkonzept.
+
+## Erweiterung für Entwickler
+
+Nach dem erfolgreichen Speichern einer regulären Chatnachricht wird die Aktion
+`psource_chat_message_saved` ausgelöst. Sie erhält die Nachrichten-ID, ein
+Array mit `id`, `blog_id` und `session_type`, den Authentifizierungs-Hash des
+Absenders, dessen Benutzertyp und ein Array mit `access_provider`,
+`login_options` und `session_url`. Einladungen und separat gespeicherte
+Systemmeldungen lösen diese Aktion nicht aus. Die optionale Push-Anbindung
+verwendet die Aktion; weitere Erweiterungen müssen Zugriffsrechte selbst prüfen.
+
+Nach dem Speichern oder erneuten Aktivieren einer privaten Einladung wird
+`psource_chat_private_invitation_saved` mit der Einladungs-ID, der privaten
+Chat-ID und der WordPress-Benutzer-ID des eingeladenen Mitglieds ausgelöst.
+Bei einem Speicherfehler wird die Aktion nicht ausgelöst.

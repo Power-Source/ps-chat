@@ -952,7 +952,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'users_list_visibility'                    => 'all',
 				'users_list_visible_roles'                 => array(),
 				'users_list_context_actions'               => array(
-					'wordpress'   => array( 'invite', 'friend', 'report', 'hide', 'mute', 'ban' ),
+					'wordpress'   => array( 'invite', 'friend', 'report', 'hide', 'mute', 'ban', 'status' ),
 					'public_user' => array( 'report', 'hide', 'mute', 'ban' ),
 				),
 				'users_list_style'                         => defined( 'PSOURCE_CHAT_PAGE_USERS_LIST_STYLE' ) ? PSOURCE_CHAT_PAGE_USERS_LIST_STYLE : 'split',
@@ -1207,7 +1207,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 			// Makes sure the plugin is defined before trying to use it
 
-			if ( is_plugin_active_for_network( 'ps-chat/psource-chat.php' ) ) {
+			if ( is_plugin_active_for_network( plugin_basename( dirname( __DIR__ ) . '/psource-chat.php' ) ) ) {
 				// Plugin is activated via Network
 				$this->_chat_plugin_settings['network_active'] = true;
 			}
@@ -1925,7 +1925,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
 					require_once( ABSPATH . '/wp-admin/includes/plugin.php' );
 				}
-				if ( ! is_plugin_active_for_network( 'ps-chat/psource-chat.php' ) ) {
+				if ( ! is_plugin_active_for_network( plugin_basename( dirname( __DIR__ ) . '/psource-chat.php' ) ) ) {
 					return;
 				}
 
@@ -2086,6 +2086,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'title'  => __( 'Teilnehmeraktionen', 'psource-chat' ),
 				'invite' => __( 'Privaten Chat starten', 'psource-chat' ),
 				'empty'  => __( 'Keine Aktionen verfügbar', 'psource-chat' ),
+				'status' => __( 'Chat-Status', 'psource-chat' ),
+				'statuses' => $this->_chat_options['user-statuses'],
+				'status_error' => __( 'Der Chat-Status konnte nicht geändert werden.', 'psource-chat' ),
 			);
 			$this->chat_localized['settings']['report_prompt'] = __( 'Bitte gib die Nummer des Meldegrunds ein:', 'psource-chat' );
 			$this->chat_localized['settings']['report_error'] = __( 'Die Meldung konnte nicht gesendet werden.', 'psource-chat' );
@@ -2668,6 +2671,21 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					// Split off the Banned section since it goes into its own options key
 					if ( $chat_section == "global" ) {
 
+						if ( is_multisite() && ! is_network_admin() ) {
+							$network_plugins = get_site_option( 'active_sitewide_plugins', array() );
+							$network_push = get_site_option( 'psource-chat-global', array() );
+							if ( is_array( $network_plugins ) && isset( $network_plugins[ plugin_basename( dirname( __DIR__ ) . '/psource-chat.php' ) ] )
+								&& ( ! is_array( $network_push ) || empty( $network_push['push_network'] ) || $network_push['push_network'] !== 'enabled'
+									|| empty( $network_push['push_site_override'] ) || $network_push['push_site_override'] !== 'enabled' ) ) {
+								foreach ( array( 'push_site', 'push_private', 'push_network_site', 'push_group', 'push_page', 'push_widget', 'push_dashboard' ) as $push_key ) {
+									unset( $chat_settings[ $push_key ] );
+									if ( isset( $this->_chat_options['global'][ $push_key ] ) ) {
+										$chat_settings[ $push_key ] = $this->_chat_options['global'][ $push_key ];
+									}
+								}
+							}
+						}
+
 						if ( isset( $chat_settings['reports_system_recipients'] ) ) {
 							$selected = $chat_settings['reports_system_recipients'];
 							if ( ! is_array( $selected ) ) {
@@ -2857,6 +2875,15 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						'users_list_avatar_shape'      => array( 'square', 'circle' ),
 						'users_list_visibility'        => array( 'all', 'selected' ),
 						'reports_enabled'              => array( 'enabled', 'disabled' ),
+						'push_network'                 => array( 'enabled', 'disabled' ),
+						'push_site_override'           => array( 'enabled', 'disabled' ),
+						'push_private'                 => array( 'enabled', 'disabled', 'inherit' ),
+						'push_site'                    => array( 'enabled', 'disabled', 'inherit' ),
+						'push_network_site'            => array( 'enabled', 'disabled', 'inherit' ),
+						'push_group'                   => array( 'enabled', 'disabled', 'inherit' ),
+						'push_page'                    => array( 'enabled', 'disabled', 'inherit' ),
+						'push_widget'                  => array( 'enabled', 'disabled', 'inherit' ),
+						'push_dashboard'               => array( 'enabled', 'disabled', 'inherit' ),
 					);
 					foreach ( $allowed_settings as $setting_key => $allowed_values ) {
 						if ( isset( $chat_settings[ $setting_key ] ) && ! in_array( $chat_settings[ $setting_key ], $allowed_values, true ) ) {
@@ -2864,6 +2891,22 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 							$this->_admin_notice_messages_key = 'invalid-public-user-settings';
 							return;
 						}
+					}
+
+					if ( isset( $chat_settings['push_destination'] ) ) {
+						$destination = $chat_settings['push_destination'];
+						if ( ! is_scalar( $destination ) || ! preg_match( '/^(0|[1-9][0-9]*)$/D', (string) $destination ) ) {
+							$this->_admin_notice_messages['invalid-push-destination'] = __( 'Die Push-Zielseite ist ungültig.', 'psource-chat' );
+							$this->_admin_notice_messages_key = 'invalid-push-destination';
+							return;
+						}
+						$page = (int) $destination ? get_post( (int) $destination ) : null;
+						if ( (int) $destination && ( ! $page || $page->post_type !== 'page' || $page->post_status !== 'publish' || ! empty( $page->post_password ) ) ) {
+							$this->_admin_notice_messages['invalid-push-destination'] = __( 'Bitte eine veröffentlichte, nicht passwortgeschützte Zielseite auswählen.', 'psource-chat' );
+							$this->_admin_notice_messages_key = 'invalid-push-destination';
+							return;
+						}
+						$chat_settings['push_destination'] = (int) $destination;
 					}
 
 					if ( isset( $chat_settings['public_user_retention_days'] ) ) {
@@ -4062,6 +4105,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 							if ( ( $chat_log_rows ) && ( is_array( $chat_log_rows ) ) && ( count( $chat_log_rows ) ) ) {
 								$chat_rows_content = '';
+								PSource_Chat_Avatar::prime_user_ids( $chat_log_rows );
 								foreach ( $chat_log_rows as $row ) {
 									$chat_rows_content .= $this->chat_session_build_row( $row, $chat_session_log );
 								}
@@ -4881,11 +4925,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			if ( ( $chat_session['session_type'] == "private" ) && ( ! psource_chat_is_moderator( $chat_session ) ) ) {
 				if ( isset( $chat_session['invite-info']['message']['host'] ) ) {
-					if ( ( isset( $chat_session['invite-info']['message']['host']['avatar'] ) ) && ( ! empty( $chat_session['invite-info']['message']['host']['avatar'] ) ) ) {
-						$host_avatar = PSource_Chat_Avatar::get_safe_avatar_url(
-							$chat_session['invite-info']['message']['host']['avatar'],
-							intval( $chat_session['row_avatar_width'] )
-						);
+					if ( ! empty( $chat_session['invite-info']['message']['host']['avatar'] ) || ( isset( $chat_session['invite-info']['message']['host']['type'] ) && $chat_session['invite-info']['message']['host']['type'] === 'wordpress' ) ) {
+						$host = $chat_session['invite-info']['message']['host'];
+						$host['user_type'] = isset( $host['type'] ) ? $host['type'] : '';
+						$host_avatar = PSource_Chat_Avatar::get_record_avatar( (object) $host, intval( $chat_session['row_avatar_width'] ) );
 						$avatar = '<img alt="' . esc_attr( $chat_session['invite-info']['message']['host']['name'] ) . '" height="' . intval( $chat_session['row_avatar_width'] ) . '" src="' . PSource_Chat_Avatar::escape_avatar_url( $host_avatar ) . '" class="psource-chat-avatar photo" />';
 					}
 
@@ -5452,7 +5495,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			if ( $row_avatar_size < 1 ) {
 				$row_avatar_size = 96;
 			}
-			$row->avatar = PSource_Chat_Avatar::escape_avatar_url( PSource_Chat_Avatar::get_safe_avatar_url( $row->avatar, $row_avatar_size ) );
+			$row->avatar = PSource_Chat_Avatar::escape_avatar_url( PSource_Chat_Avatar::get_record_avatar( $row, $row_avatar_size ) );
 			if ( $chat_session['row_name_avatar'] == 'avatar' ) {
 				if ( ( isset( $row->avatar ) ) && ( ! empty( $row->avatar ) ) ) {
 					$avatar = '<img alt="' . $row_name_attr . '" src="' . $row->avatar . '" class="psource-chat-user psource-chat-user-avatar" height="' .
@@ -6099,7 +6142,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				/* && ($this->user_meta['chat_user_status'] == 'available') */
 			) {
 
-				$invites = $this->chat_session_get_invites_new();
+				$requested_chat = isset( $_POST['psource-chat-open'] ) && is_string( $_POST['psource-chat-open'] )
+					? wp_unslash( $_POST['psource-chat-open'] ) : '';
+				$invites = $this->chat_session_get_invites_new( $requested_chat );
 				if ( ( is_array( $invites ) ) && ( ! empty( $invites ) ) ) {
 					$reply_data['invites'] = $invites;
 				}
@@ -6166,6 +6211,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						$reply_data['sessions'][ $chat_id ]['last_row_id'] = $chat_session['last_row_id'];
 
 						$_LAST_ROW_UPDATED = false;
+						PSource_Chat_Avatar::prime_user_ids( $new_rows );
 						foreach ( $new_rows as $row_idx => $row ) {
 							if ( ( intval( $chat_session['last_row_id'] ) > 0 ) && ( $row->id == $chat_session['last_row_id'] ) ) {
 								continue;
@@ -6916,6 +6962,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 
 			$chat_id = 'private-' . str_replace( '-', '', wp_generate_uuid4() );
+			$push_invitation_id = 0;
+			$push_chat_id = $chat_id;
 
 			$invitation                  = array();
 			$invitation['host']          = array();
@@ -6952,7 +7000,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				if ( isset( $invites->invite_from_id ) ) {
 					$sql_str = $wpdb->prepare( "UPDATE " . PSOURCE_Chat::tablename( 'message' ) . " SET archived = %s, message = %s, moderator = %s, user_type = %s WHERE id = %d AND blog_id = %d AND chat_id = %s AND auth_hash = %s LIMIT 1", 'no', serialize( $invitation ), 'yes', $this->chat_auth['type'], $invites->invite_from_id, 0, $invites->chat_id, $user_from_hash );
 					//echo "sql_str[". $sql_str ."]<br />";
-					$wpdb->get_results( $sql_str );
+					if ( false === $wpdb->query( $sql_str ) ) {
+						wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
+					}
 				}
 
 				// For the user receiving the invite. We update the message with the 'no' archived status and fill in the invitation. The invitation
@@ -6961,9 +7011,16 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					$invitation['id']            = $invites->invite_from_id;
 					$invitation['invite-status'] = 'pending';
 
-					$sql_str = $wpdb->prepare( "UPDATE " . PSOURCE_Chat::tablename( 'message' ) . " SET archived = %s, message = %s, moderator = %s, user_type = %s WHERE id = %d AND blog_id = %d AND chat_id = %s AND auth_hash = %s LIMIT 1", 'no', serialize( $invitation ), 'no', '', $invites->invite_to_id, 0, $invites->chat_id, $user_to_hash );
+					$sql_str = $wpdb->prepare( "UPDATE " . PSOURCE_Chat::tablename( 'message' ) . " SET archived = %s, message = %s, moderator = %s, user_type = %s WHERE id = %d AND blog_id = %d AND chat_id = %s AND auth_hash = %s LIMIT 1", 'no', serialize( $invitation ), 'no', 'wordpress', $invites->invite_to_id, 0, $invites->chat_id, $user_to_hash );
 					//echo "sql_str[". $sql_str ."]<br />";
-					$wpdb->get_results( $sql_str );
+					$updated = $wpdb->query( $sql_str );
+					if ( false === $updated ) {
+						wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
+					}
+					if ( $updated > 0 ) {
+						$push_invitation_id = (int) $invites->invite_to_id;
+						$push_chat_id = $invites->chat_id;
+					}
 				}
 
 				// Then we un-archive the previous messages if any
@@ -6989,7 +7046,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					0, $chat_id, 'invite', $this->chat_auth['name'], $this->chat_auth['avatar'], $user_from_hash,
 					$this->chat_auth['ip_address'], serialize( $invitation ), 'yes', 'no', 'no', 0, $this->chat_auth['type'] );
 
-				$wpdb->get_results( $sql_str );
+				$inserted = $wpdb->query( $sql_str );
+				if ( ! $inserted || ! $wpdb->insert_id ) {
+					wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
+				}
 
 				//If the row was inserted, insert the details of invitee
 				if ( intval( $wpdb->insert_id ) ) {
@@ -7009,17 +7069,27 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					$sql_str = $wpdb->prepare( "SELECT * FROM " . PSOURCE_Chat::tablename( 'message' ) . " WHERE blog_id = %d AND chat_id=%s AND session_type=%s AND auth_hash=%s AND archived = %s ORDER BY timestamp ASC", 0, $chat_id, 'invite', $user_to_hash, 'no' );
 
 					$invites = $wpdb->get_results( $sql_str );
+					if ( ! empty( $wpdb->last_error ) ) {
+						wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht überprüft werden.', 'psource-chat' ) ), 500 );
+					}
 
 					//there is no pending invitation, add new
 					if ( empty( $invites ) ) {
 
 						$sql_str = $wpdb->prepare( "INSERT INTO " . PSOURCE_Chat::tablename( 'message' ) .
-						                           " (`blog_id`, `chat_id`, `session_type`, `timestamp`, `name`, `avatar`, `auth_hash`, `ip_address`, `message`, `moderator`, `deleted`, `archived`, `log_id`) VALUES(%d, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %d);",
-							0, $chat_id, 'invite', '', '', $user_to_hash, '', serialize( $invitation ), 'no', 'no', 'no', 0 );
+						                           " (`blog_id`, `chat_id`, `session_type`, `timestamp`, `name`, `avatar`, `auth_hash`, `ip_address`, `message`, `moderator`, `deleted`, `archived`, `log_id`, `user_type`) VALUES(%d, %s, %s, NOW(), %s, %s, %s, %s, %s, %s, %s, %s, %d, %s);",
+							0, $chat_id, 'invite', '', '', $user_to_hash, '', serialize( $invitation ), 'no', 'no', 'no', 0, 'wordpress' );
 
-						$wpdb->get_results( $sql_str );
+						$inserted = $wpdb->query( $sql_str );
+						if ( ! $inserted || ! $wpdb->insert_id ) {
+							wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
+						}
+						$push_invitation_id = (int) $wpdb->insert_id;
 					}
 				}
+			}
+			if ( $push_invitation_id ) {
+				do_action( 'psource_chat_private_invitation_saved', $push_invitation_id, $push_chat_id, $user_to_id );
 			}
 			wp_send_json_success();
 			die();
@@ -7311,7 +7381,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$row    = array(
 				'timestamp'  => current_time( 'mysql', true ),
 				'name'       => $target->display_name,
-				'avatar'     => get_avatar_url( $target_id ),
+				'avatar'     => PSource_Chat_Avatar::get_avatar( $target_id ),
 				'auth_hash'  => $user_hash,
 				'ip_address' => '',
 				'message'    => maybe_serialize( $invitation ),
@@ -7332,6 +7402,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				if ( $updated === false ) {
 					wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
 				}
+				$invitation_id = $updated > 0 ? (int) $existing->id : 0;
 			} else {
 				$row = array_merge(
 					array(
@@ -7350,8 +7421,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				if ( ! $inserted ) {
 					wp_send_json_error( array( 'message' => __( 'Die Einladung konnte nicht gespeichert werden.', 'psource-chat' ) ), 500 );
 				}
+				$invitation_id = (int) $wpdb->insert_id;
 			}
 
+			if ( $invitation_id ) {
+				do_action( 'psource_chat_private_invitation_saved', $invitation_id, $chat_id, $target_id );
+			}
 			wp_send_json_success( array( 'message' => __( 'Die Einladung wurde gesendet.', 'psource-chat' ) ) );
 		}
 
@@ -7726,7 +7801,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 *
 		 * @return    none
 		 */
-		function chat_session_get_invites_new() {
+		function chat_session_get_invites_new( $requested_chat = '' ) {
 			global $wpdb;
 
 			$invite_sessions = array();
@@ -7747,8 +7822,16 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$chat_id_str = " AND chat_id NOT IN (" . $chat_id_str . ") ";
 			}
 
+			if ( ! is_user_logged_in() || ! isset( $this->chat_auth['type'], $this->chat_auth['auth_hash'] )
+				|| $this->chat_auth['type'] !== 'wordpress' || $this->chat_auth['auth_hash'] !== md5( (string) get_current_user_id() )
+				|| ! is_string( $requested_chat ) || strlen( $requested_chat ) > 40
+				|| ! preg_match( '/^private-[a-zA-Z0-9_-]+$/D', $requested_chat ) ) {
+				$requested_chat = '';
+			}
 			if ( ! empty( $this->user_meta['chat_user_status'] ) && $this->user_meta['chat_user_status'] != 'available' ) {
-				$chat_id_str .= " AND moderator='yes' ";
+				$chat_id_str .= $requested_chat
+					? $wpdb->prepare( " AND (moderator='yes' OR chat_id=%s) ", $requested_chat )
+					: " AND moderator='yes' ";
 			}
 
 			$sql_str = $wpdb->prepare( "SELECT * FROM " . PSOURCE_Chat::tablename( 'message' ) . " WHERE session_type=%s AND auth_hash=%s AND archived IN('no') " . $chat_id_str . " ORDER BY timestamp ASC", 'invite', $this->chat_auth['auth_hash'] );
@@ -7769,6 +7852,15 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 					} else {
 						$invite_info = array();
+					}
+					if ( $requested_chat && $invite_chat['chat_id'] === $requested_chat ) {
+						$status = isset( $invite_chat['message']['invite-status'] ) ? $invite_chat['message']['invite-status'] : '';
+						$session = array( 'id' => $requested_chat, 'session_type' => 'private', 'blog_id' => 0 );
+						$event = $status === 'pending' ? 'invitation' : 'message';
+						if ( ! in_array( $status, array( 'pending', 'accepted' ), true )
+							|| PSource_Chat_Push_Access::allowed( get_current_user_id(), $session, $event ) !== true ) {
+							continue;
+						}
 					}
 
 					if ( ! isset( $this->chat_sessions[ $invite_chat['chat_id'] ] ) ) {
@@ -8058,7 +8150,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 */
 		static function sanitize_user_list_context_actions( $actions ) {
 			$allowed = array(
-				'wordpress'   => array( 'invite', 'friend', 'report', 'hide', 'mute', 'ban' ),
+				'wordpress'   => array( 'invite', 'friend', 'report', 'hide', 'mute', 'ban', 'status' ),
 				'public_user' => array( 'report', 'hide', 'mute', 'ban' ),
 			);
 			$result = array();
@@ -8090,7 +8182,17 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$users = $wpdb->get_results( $sql_str );
 				$system_recipients = PSource_Chat_System::is_system_session( $chat_session['id'] ) ? PSource_Chat_System::recipient_hashes() : null;
 				if ( ( $users ) && ( count( $users ) ) ) {
+					// Legacy private invitations did not record the invitee's user type.
+					$avatar_users = array();
 					foreach ( $users as $user ) {
+						$avatar_user = clone $user;
+						if ( empty( $avatar_user->user_type ) ) {
+							$avatar_user->user_type = 'wordpress';
+						}
+						$avatar_users[] = $avatar_user;
+					}
+					PSource_Chat_Avatar::prime_user_ids( $avatar_users );
+					foreach ( $users as $index => $user ) {
 						if ( is_array( $system_recipients ) && ! in_array( $user->auth_hash, $system_recipients, true ) ) {
 							continue;
 						}
@@ -8103,8 +8205,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						$_tmp['user_type'] = isset( $user->user_type ) ? $user->user_type : '';
 						$_tmp['archived']  = $user->archived;
 
-						if ( ! empty( $user->avatar ) ) {
-							$user_avatar_url = PSource_Chat_Avatar::get_safe_avatar_url( $user->avatar, $avatar_size );
+						if ( ! empty( $user->avatar ) || $avatar_users[ $index ]->user_type === 'wordpress' ) {
+							$user_avatar_url = PSource_Chat_Avatar::get_record_avatar( $avatar_users[ $index ], $avatar_size );
 							$_tmp['avatar']  = '<img alt="' . esc_attr( $user->name ) . '" style="width: ' . $avatar_size . 'px; height: ' . $avatar_size . 'px;" width="' . $avatar_size . '" height="' . $avatar_size . '" src="' . PSource_Chat_Avatar::escape_avatar_url( $user_avatar_url ) . '" class="avatar photo" />';
 						}
 
@@ -8147,6 +8249,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$users = $wpdb->get_results( $sql_str );
 				if ( ( $users ) && ( count( $users ) ) ) {
 
+					PSource_Chat_Avatar::prime_user_ids( $users );
 					foreach ( $users as $user ) {
 						$_tmp = array();
 						//$_tmp['id'] 			= $user->id;
@@ -8156,8 +8259,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						$_tmp['user_type']      = isset( $user->user_type ) ? $user->user_type : '';
 						$_tmp['connect_status'] = 'accepted';
 
-						if ( ( isset( $user->avatar ) ) && ( strlen( $user->avatar ) ) ) {
-							$user_avatar_url = PSource_Chat_Avatar::get_safe_avatar_url( $user->avatar, $avatar_size );
+						if ( ! empty( $user->avatar ) || ( isset( $user->user_type ) && $user->user_type === 'wordpress' ) ) {
+							$user_avatar_url = PSource_Chat_Avatar::get_record_avatar( $user, $avatar_size );
 							$avatar         = '<img alt="' . esc_attr( $user->name ) . '" style="width: ' . $avatar_size . 'px; height: ' . $avatar_size . 'px;" width="' . $avatar_size . '" height="' . $avatar_size . '" src="' . PSource_Chat_Avatar::escape_avatar_url( $user_avatar_url ) . '" class="avatar photo" />';
 							$_tmp['avatar'] = $avatar;
 						}
@@ -8555,10 +8658,21 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 
 			$ret = $wpdb->query( $sql_str );
-			if ( ( isset( $wpdb->insert_id ) ) && ( $wpdb->insert_id > 0 ) ) {
-				$this->chat_session_set_meta( $chat_session, 'last_row_id', $wpdb->insert_id );
+			if ( $ret !== false && $ret > 0 && ( isset( $wpdb->insert_id ) ) && ( $wpdb->insert_id > 0 ) ) {
+				$message_id = (int) $wpdb->insert_id;
+				$this->chat_session_set_meta( $chat_session, 'last_row_id', $message_id );
 
-				return $wpdb->insert_id;
+				do_action( 'psource_chat_message_saved', $message_id, array(
+					'id'           => $chat_id,
+					'blog_id'      => $blog_id,
+					'session_type' => $session_type,
+				), $auth_hash, $user_type, array(
+					'access_provider' => isset( $chat_session['access_provider'] ) ? $chat_session['access_provider'] : '',
+					'login_options' => isset( $chat_session['login_options'] ) ? $chat_session['login_options'] : null,
+					'session_url' => isset( $chat_session['session_url'] ) ? $chat_session['session_url'] : '',
+				) );
+
+				return $message_id;
 			}
 		}
 

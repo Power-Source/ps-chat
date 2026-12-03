@@ -219,7 +219,7 @@ function psource_chat_wpadminbar_menu_friends( $_parent_menu_id = '', $user_id =
 
 				$menu_title     = '<a class="ab-item ' . $friend_status_data['href_class'] . '" title="' . $friend_status_data['href_title'] . '" href="#" rel="' .
 				                  md5( $friend->ID ) . '">';
-				$friend->avatar = get_avatar( $friend->ID, 25, get_option( 'avatar_default' ), $friend->display_name );
+				$friend->avatar = PSource_Chat_Avatar::get_avatar( $friend->ID, 25, true );
 				if ( ! empty( $friend->avatar ) ) {
 					$menu_title .= '<span class="psource-chat-friend-avatar">' . $friend->avatar . '</span>';
 				}

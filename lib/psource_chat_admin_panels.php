@@ -315,6 +315,15 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 							<?php psource_chat_form_section_user_enter_exit_messages( $form_section ); ?>
 						</div>
 						<div id="chat_advanced_panel" class="chat_panel">
+							<fieldset>
+								<legend><?php esc_html_e( 'Push-Benachrichtigungen', 'psource-chat' ); ?></legend>
+								<p><label for="push_group_instance"><?php esc_html_e( 'Push für diesen Gruppenchat', 'psource-chat' ); ?></label>
+									<select id="push_group_instance" name="chat[push_group_instance]">
+										<option value="enabled" <?php selected( $psource_chat->get_option( 'push_group_instance', $form_section ) !== 'disabled' ); ?>><?php esc_html_e( 'Erlaubt, wenn zentral aktiviert', 'psource-chat' ); ?></option>
+										<option value="disabled" <?php selected( $psource_chat->get_option( 'push_group_instance', $form_section ), 'disabled' ); ?>><?php esc_html_e( 'Deaktiviert', 'psource-chat' ); ?></option>
+									</select>
+								</p>
+							</fieldset>
 							<?php psource_chat_form_section_logs( $form_section ); ?>
 							<?php psource_chat_form_section_logs_limit( $form_section ); ?>
 							<?php psource_chat_form_section_session_messages( $form_section ); ?>
@@ -379,6 +388,7 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 						<ul>
 							<li id="psource_chat_interval_tab"><a href="#psource_chat_interval_panel"><span><?php
 										_e( 'Abfrageintervalle', 'psource-chat' ); ?></span></a></li>
+							<li id="psource_chat_push_tab"><a href="#psource_chat_push_panel"><span><?php esc_html_e( 'Push', 'psource-chat' ); ?></span></a></li>
 							<?php if ( ! is_network_admin() ) { ?>
 								<li id="psource_chat_file_uploads_tab">
 									<a href="#psource_chat_file_uploads_panel"><span><?php
@@ -408,6 +418,9 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 								<?php psource_chat_form_section_polling_content( $form_section ); ?>
 							<?php } ?>
 							<?php psource_chat_form_section_performance_content( $form_section ); ?>
+						</div>
+						<div id="psource_chat_push_panel" class="chat_panel">
+							<?php psource_chat_form_section_push(); ?>
 						</div>
 						<?php if ( ! is_network_admin() ) { ?>
 							<div id="psource_chat_file_uploads_panel" class="chat_panel">

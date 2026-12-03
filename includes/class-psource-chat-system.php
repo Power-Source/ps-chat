@@ -101,7 +101,7 @@ class PSource_Chat_System {
 				}
 				$row = array(
 					'timestamp' => current_time( 'mysql', true ), 'name' => $user->display_name,
-					'avatar' => get_avatar_url( $user_id ), 'auth_hash' => $hash, 'ip_address' => '',
+					'avatar' => PSource_Chat_Avatar::get_avatar( $user_id ), 'auth_hash' => $hash, 'ip_address' => '',
 					'message' => maybe_serialize( $invitation ), 'moderator' => 'yes', 'deleted' => 'no',
 					'archived' => 'no', 'user_type' => 'wordpress',
 				);

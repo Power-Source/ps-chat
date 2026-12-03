@@ -35,6 +35,14 @@ $psource_chat = new class extends PSOURCE_Chat {
 };
 $styles = array( 'box_width' => '250px', 'box_header_height' => '28px', 'box_border_color' => '#123456' );
 $widget = ( new ReflectionClass( 'PSOURCEChatWidget' ) )->newInstanceWithoutConstructor();
+$widget_push = $widget->update( array( 'push_instance' => 'disabled' ), array() );
+check_mobile( $widget_push['push_instance'] === 'disabled', 'Widget-specific push settings must be stored.' );
+try {
+	$widget->update( array( 'push_instance' => 'invalid' ), $widget_push );
+	throw new RuntimeException( 'Invalid widget push setting was accepted.' );
+} catch ( RuntimeException $error ) {
+	check_mobile( strpos( $error->getMessage(), 'ungültig' ) !== false, 'Invalid widget push settings must cause a visible error.' );
+}
 $saved = $widget->update( array( 'mobile_styles' => $styles, 'mobile_toolbar_height' => '25' ), array() );
 check_mobile( $saved['mobile_styles'] === $styles && $saved['mobile_toolbar_height'] === 25, 'Widget instance overrides must be stored.' );
 $cleared = $widget->update( array( 'mobile_styles' => array( 'box_width' => '', 'box_header_height' => '28px' ) ), $saved );
@@ -59,14 +67,14 @@ if ( $version === '1.7.2' ) {
 $bp = (object) array( 'groups' => (object) array( 'current_group' => (object) array( 'id' => 3 ) ), 'loggedin_user' => (object) array( 'id' => 9 ) );
 $wpdb = (object) array( 'blogid' => 1 );
 $GLOBALS['group_meta'] = array();
-$_POST = array( 'psource_chat_settings_save_wpnonce' => 'valid', 'chat' => array( 'mobile_styles' => $styles, 'users_list_context_actions' => array( 'wordpress' => array( 'invite', 'invalid' ), 'public_user' => array( 'invite', 'ban' ) ) ) );
+$_POST = array( 'psource_chat_settings_save_wpnonce' => 'valid', 'chat' => array( 'mobile_styles' => $styles, 'users_list_context_actions' => array( 'wordpress' => array( 'invite', 'status', 'invalid' ), 'public_user' => array( 'invite', 'ban', 'status' ) ) ) );
 if ( $version === '1.7.2' ) {
 	$group->edit_screen_save();
 } else {
 	$group->settings_screen_save();
 }
 check_mobile( $GLOBALS['group_meta']['psource_chat_bp_group']['mobile_styles'] === $styles, 'Group styles must be saved with the group.' );
-check_mobile( $GLOBALS['group_meta']['psource_chat_bp_group']['users_list_context_actions'] === array( 'wordpress' => array( 'invite' ), 'public_user' => array( 'ban' ) ), 'Group context actions must be restricted to valid options.' );
+check_mobile( $GLOBALS['group_meta']['psource_chat_bp_group']['users_list_context_actions'] === array( 'wordpress' => array( 'invite', 'status' ), 'public_user' => array( 'ban' ) ), 'Group context actions must be restricted to valid options.' );
 $_POST['chat']['mobile_styles']['box_border_color'] = '#123456; color:red';
 $GLOBALS['group_meta'] = array();
 if ( $version === '1.7.2' ) {

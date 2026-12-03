@@ -127,9 +127,9 @@ check_chat( $GLOBALS['saved_options']['psource-chat-site']['private_mobile_style
 $_POST['chat']['mobile_styles']['box_width'] = '5px;display:none';
 $settings_chat->process_panel_actions();
 check_chat( $settings_chat->_admin_notice_messages_key === 'invalid-mobile-styles' && $GLOBALS['saved_options']['psource-chat-site']['mobile_styles'] === $styles, 'Invalid mobile styles must not be saved.' );
-$_POST['chat'] = array( 'section' => 'page', 'users_list_context_actions' => array( 'wordpress' => array( 'invite', 'unexpected' ), 'public_user' => array( 'invite', 'mute' ) ) );
+$_POST['chat'] = array( 'section' => 'page', 'users_list_context_actions' => array( 'wordpress' => array( 'invite', 'status', 'unexpected' ), 'public_user' => array( 'invite', 'status', 'mute' ) ) );
 $settings_chat->process_panel_actions();
-check_chat( $GLOBALS['saved_options']['psource-chat-page']['users_list_context_actions'] === array( 'wordpress' => array( 'invite' ), 'public_user' => array( 'mute' ) ), 'Participant context actions must be validated before saving.' );
+check_chat( $GLOBALS['saved_options']['psource-chat-page']['users_list_context_actions'] === array( 'wordpress' => array( 'invite', 'status' ), 'public_user' => array( 'mute' ) ), 'Participant context actions must be validated before saving.' );
 $_POST['chat']['users_list_context_actions'] = 'invalid';
 $settings_chat->process_panel_actions();
 check_chat( $settings_chat->_admin_notice_messages_key === 'invalid-context-actions', 'Invalid participant action settings must not be saved.' );

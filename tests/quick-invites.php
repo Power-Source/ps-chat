@@ -17,6 +17,7 @@ function wp_send_json_error( $data = null, $status = null ) { throw new RuntimeE
 
 class PSource_Chat_Avatar {
 	public static function get_safe_avatar_url( $avatar, $size ) { return ''; }
+	public static function get_record_avatar( $row, $size ) { return ''; }
 	public static function escape_avatar_url( $url ) { return $url; }
 }
 

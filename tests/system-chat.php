@@ -22,6 +22,9 @@ function user_can( $user, $cap ) { return in_array( 'administrator', $user->role
 function get_option( $key, $default = false ) { return isset( $GLOBALS['options'][$GLOBALS['blog']][$key] ) ? $GLOBALS['options'][$GLOBALS['blog']][$key] : $default; }
 function current_time( $type, $gmt ) { return '2026-01-01 10:00:00'; }
 function get_avatar_url( $id ) { return 'https://example.test/avatar/' . $id; }
+class PSource_Chat_Avatar {
+	public static function get_avatar( $id ) { return get_avatar_url( $id ); }
+}
 function maybe_serialize( $value ) { return serialize( $value ); }
 function maybe_unserialize( $value ) { return unserialize( $value ); }
 class PSOURCE_Chat {

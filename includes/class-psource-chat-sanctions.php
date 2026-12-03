@@ -212,6 +212,27 @@ class PSource_Chat_Sanctions {
 		return is_wp_error( $restriction ) || ( $restriction && $restriction['kind'] === 'ban' && ! empty( $restriction['read_denied'] ) );
 	}
 
+	/**
+	 * Determine whether a background job can rule out IP-based read bans.
+	 *
+	 * @return bool|WP_Error
+	 */
+	public static function background_read_allowed() {
+		global $wpdb;
+		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
+			return new WP_Error( 'sanctions_unavailable', __( 'Die Sperrverwaltung ist nicht verfügbar.', 'psource-chat' ) );
+		}
+		$count = $wpdb->get_var( $wpdb->prepare(
+			'SELECT COUNT(*) FROM ' . self::table() . " WHERE blog_id=%d AND user_id=0 AND ip_address<>'' AND kind='ban' AND read_denied=1 AND (expires_at=0 OR expires_at>%d)",
+			get_current_blog_id(), time()
+		) );
+		if ( $wpdb->last_error || $count === null ) {
+			error_log( 'PS Chat: background IP sanction lookup failed.' );
+			return new WP_Error( 'sanctions_unavailable', __( 'Die IP-Sperren konnten nicht überprüft werden.', 'psource-chat' ) );
+		}
+		return (int) $count === 0;
+	}
+
 	public static function current_user_cannot_write() {
 		$ip_restriction = self::active_ip();
 		if ( is_wp_error( $ip_restriction ) || $ip_restriction ) {

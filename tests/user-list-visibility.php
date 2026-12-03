@@ -50,10 +50,10 @@ unset( $session['users_list_visibility'] );
 check_list_visibility( $chat->chat_session_can_view_user_list( $session ), 'Older saved sessions must preserve existing visibility.' );
 
 $actions = PSOURCE_Chat::sanitize_user_list_context_actions( array(
-	'wordpress' => array( 'invite', 'mute', 'invite', 'unknown' ),
-	'public_user' => array( 'invite', 'ban', 'report', array( 'mute' ) ),
+	'wordpress' => array( 'invite', 'mute', 'status', 'invite', 'unknown' ),
+	'public_user' => array( 'invite', 'ban', 'report', 'status', array( 'mute' ) ),
 ) );
-check_list_visibility( $actions['wordpress'] === array( 'invite', 'mute' ), 'Member actions must contain only unique supported options.' );
+check_list_visibility( $actions['wordpress'] === array( 'invite', 'mute', 'status' ), 'Member actions must contain only unique supported options, including the personal status.' );
 check_list_visibility( $actions['public_user'] === array( 'report', 'ban' ), 'Guest menus must exclude account-only and invalid actions.' );
 
 echo "User-list visibility checks passed.\n";

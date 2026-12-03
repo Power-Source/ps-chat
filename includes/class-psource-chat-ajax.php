@@ -432,6 +432,7 @@ class PSource_Chat_AJAX {
 		);
 
 		if ( ! empty( $rows ) ) {
+			PSource_Chat_Avatar::prime_user_ids( $rows );
 			foreach ( $rows as $row ) {
 				$row_key                         = strtotime( $row->timestamp ) . '-' . $row->id;
 				$response['rows'][ $row_key ]    = $psource_chat->chat_session_build_row( $row, $chat_session );

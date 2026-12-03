@@ -435,11 +435,20 @@ div.psource-chat-box .psource-chat-ban-options button {
 
 div.psource-chat-box .psource-chat-participant-menu {
   display: inline-block;
+  flex: 0 0 auto;
 }
 
 div.psource-chat-box .psource-chat-participant-menu summary {
   cursor: pointer;
   list-style: none;
+  min-width: 24px;
+  min-height: 24px;
+  text-align: center;
+}
+
+div.psource-chat-box .psource-chat-participant-menu-trigger {
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 div.psource-chat-box .psource-chat-participant-options {
@@ -456,6 +465,16 @@ div.psource-chat-box .psource-chat-participant-options button {
   display: block;
   width: 100%;
   text-align: left;
+}
+
+div.psource-chat-box .psource-chat-participant-status-label {
+  display: block;
+  padding: 0.25rem;
+  font-weight: bold;
+}
+
+div.psource-chat-box .psource-chat-participant-options button[aria-pressed="true"] {
+  font-weight: bold;
 }
 
 div.psource-chat-box .psource-chat-row-footer svg {

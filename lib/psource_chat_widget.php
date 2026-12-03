@@ -147,6 +147,13 @@ if (!class_exists('PSOURCEChatWidget')) {
 			);
 			?>
 			<p>
+				<label for="<?php echo esc_attr( $this->get_field_id( 'push_instance' ) ); ?>"><?php esc_html_e( 'Push für diesen Widgetchat', 'psource-chat' ); ?></label>
+				<select id="<?php echo esc_attr( $this->get_field_id( 'push_instance' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'push_instance' ) ); ?>">
+					<option value="enabled" <?php selected( ! isset( $instance['push_instance'] ) || $instance['push_instance'] === 'enabled' ); ?>><?php esc_html_e( 'Erlaubt, wenn zentral aktiviert', 'psource-chat' ); ?></option>
+					<option value="disabled" <?php selected( isset( $instance['push_instance'] ) && $instance['push_instance'] === 'disabled' ); ?>><?php esc_html_e( 'Deaktiviert', 'psource-chat' ); ?></option>
+				</select>
+			</p>
+			<p>
 				<label for="<?php echo esc_attr( $this->get_field_id( 'mobile_toolbar_height' ) ); ?>"><?php esc_html_e( 'Mobile Werkzeugleistenhöhe', 'psource-chat' ); ?></label>
 				<input type="number" min="25" max="64" step="1" id="<?php echo esc_attr( $this->get_field_id( 'mobile_toolbar_height' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'mobile_toolbar_height' ) ); ?>" value="<?php echo esc_attr( isset( $instance['mobile_toolbar_height'] ) ? $instance['mobile_toolbar_height'] : '' ); ?>" />
 				<span class="description"><?php esc_html_e( 'Leer übernimmt die Vorgabe des Widgetchats.', 'psource-chat' ); ?></span>
@@ -159,6 +166,9 @@ if (!class_exists('PSOURCEChatWidget')) {
 		function update($new_instance, $old_instance) {
 			global $psource_chat;
 
+			if ( isset( $new_instance['push_instance'] ) && ! in_array( $new_instance['push_instance'], array( 'enabled', 'disabled' ), true ) ) {
+				wp_die( esc_html__( 'Die Push-Einstellung ist ungültig. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
+			}
 			if ( isset( $new_instance['mobile_styles'] ) && ! PSource_Chat_Mobile_Styles::valid( $new_instance['mobile_styles'], $psource_chat->_chat_options_defaults['fonts_list'] ) ) {
 				wp_die( esc_html__( 'Die mobilen Styles sind ungültig. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
 			}
@@ -167,6 +177,9 @@ if (!class_exists('PSOURCEChatWidget')) {
 			}
 			$instance = $old_instance;
 			$instance = $this->convert_settings_keys($instance);
+			if ( isset( $new_instance['push_instance'] ) ) {
+				$instance['push_instance'] = $new_instance['push_instance'];
+			}
 
 			if ( isset( $new_instance['mobile_styles'] ) ) {
 				$instance['mobile_styles'] = array_filter( $new_instance['mobile_styles'], function ( $value ) {

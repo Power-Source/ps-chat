@@ -28,6 +28,9 @@ class PSource_Chat_Avatar {
 	 */
 	private static $avatar_cache = array();
 
+	/** @var array User IDs indexed by their chat authentication hash. */
+	private static $user_ids_by_hash = array();
+
 	/**
 	 * Default placeholder avatar (data URI for a simple user icon)
 	 * @var string
@@ -38,8 +41,8 @@ class PSource_Chat_Avatar {
 	 * Get avatar for a user with intelligent fallback system
 	 * 
 	 * Priority order:
-	 * 1. WordPress get_avatar() (matches admin bar behavior)
-	 * 2. CP Community avatar (direct fallback)
+	 * 1. PS Community avatar
+	 * 2. WordPress profile avatar
 	 * 3. Local placeholder
 	 * 
 	 * @param int $user_id User ID
@@ -57,7 +60,7 @@ class PSource_Chat_Avatar {
 		}
 
 		// Check cache first
-		$cache_key = "user_{$user_id}_size_{$size}_html_" . ( $html_output ? '1' : '0' );
+		$cache_key = "user_{$user_id}_blog_" . get_current_blog_id() . "_size_{$size}_html_" . ( $html_output ? '1' : '0' ) . '_' . md5( serialize( $args ) );
 		if ( isset( self::$avatar_cache[ $cache_key ] ) ) {
 			return self::$avatar_cache[ $cache_key ];
 		}
@@ -65,20 +68,9 @@ class PSource_Chat_Avatar {
 		$avatar_url = '';
 		$avatar_html = '';
 
-		// Use WordPress get_avatar() first to mirror wpadminbar behavior.
-		if ( empty( $avatar_url ) ) {
-			$wp_avatar = self::get_wordpress_avatar( $user_id, $size );
-			if ( $wp_avatar ) {
-				$avatar_url = $wp_avatar;
-			}
-		}
-
-		// Optional fallback to direct CP Community avatar URL.
-		if ( empty( $avatar_url ) ) {
-			$cp_avatar = self::get_cp_community_avatar( $user_id, $size );
-			if ( $cp_avatar ) {
-				$avatar_url = $cp_avatar;
-			}
+		$avatar_url = self::get_cp_community_avatar( $user_id, $size );
+		if ( ! $avatar_url ) {
+			$avatar_url = self::get_wordpress_avatar( $user_id, $size );
 		}
 
 		// Final fallback to placeholder
@@ -131,37 +123,24 @@ class PSource_Chat_Avatar {
 	 */
 	private static function get_cp_community_avatar( $user_id, $size ) {
 		// Check if CP Community avatar functions are available
-		if ( ! function_exists( 'user_avatar_fetch_avatar' ) || ! function_exists( 'user_avatar_avatar_exists' ) ) {
+		if ( ! function_exists( 'user_avatar_fetch_avatar' ) ) {
 			return false;
 		}
 
 		try {
-			$avatar_type = $size > 100 ? 'full' : 'thumb';
-
-			// Skip CPC avatar URLs when no avatar exists to avoid broken image requests.
-			$has_avatar = user_avatar_avatar_exists( array(
-				'item_id' => $user_id,
-				'type'    => $avatar_type,
-			) );
-
-			if ( ! $has_avatar ) {
-				return false;
+			foreach ( array( 'full', 'thumb' ) as $avatar_type ) {
+				$avatar_url = user_avatar_fetch_avatar( array(
+					'item_id' => $user_id,
+					'width'   => $size,
+					'height'  => $size,
+					'type'    => $avatar_type,
+					'html'    => false,
+				) );
+				if ( $avatar_url && self::is_avatar_url_usable( $avatar_url ) ) {
+					return $avatar_url;
+				}
 			}
-
-			// Get avatar without HTML wrapper (URL only)
-			$avatar_url = user_avatar_fetch_avatar( array(
-				'item_id' => $user_id,
-				'width'   => $size,
-				'height'  => $size,
-				'type'    => $avatar_type,
-				'html'    => false // Return URL only
-			) );
-
-			if ( empty( $avatar_url ) || ! self::is_avatar_url_usable( $avatar_url ) ) {
-				return false;
-			}
-
-			return $avatar_url;
+			return false;
 		} catch ( Exception $e ) {
 			// Log error but don't break functionality
 			error_log( 'PSource Chat Avatar: CP Community avatar error - ' . $e->getMessage() );
@@ -191,19 +170,15 @@ class PSource_Chat_Avatar {
 			return false;
 		}
 
+		$content_url  = content_url();
 		$avatar_host  = wp_parse_url( $avatar_url, PHP_URL_HOST );
-		$current_host = wp_parse_url( home_url(), PHP_URL_HOST );
-
-		// We only perform local file checks for current-site media URLs.
-		if ( ! empty( $avatar_host ) && ! empty( $current_host ) && strtolower( $avatar_host ) !== strtolower( $current_host ) ) {
+		$content_host = wp_parse_url( $content_url, PHP_URL_HOST );
+		$content_path = rtrim( wp_parse_url( $content_url, PHP_URL_PATH ), '/' ) . '/';
+		if ( ( $avatar_host && strcasecmp( $avatar_host, (string) $content_host ) !== 0 ) || strpos( $avatar_path, $content_path ) !== 0 ) {
 			return true;
 		}
 
-		if ( strpos( $avatar_path, '/wp-content/' ) === false ) {
-			return true;
-		}
-
-		$candidate_file = wp_normalize_path( trailingslashit( ABSPATH ) . ltrim( $avatar_path, '/' ) );
+		$candidate_file = wp_normalize_path( trailingslashit( WP_CONTENT_DIR ) . rawurldecode( substr( $avatar_path, strlen( $content_path ) ) ) );
 
 		return file_exists( $candidate_file ) && is_readable( $candidate_file );
 	}
@@ -287,8 +262,7 @@ class PSource_Chat_Avatar {
 		// Extract URL from HTML
 		$avatar_url = self::extract_avatar_url( $avatar_html );
 		
-		// Validate the URL (make sure it's not a default/mystery-man avatar if we want to fallback)
-		if ( $avatar_url && ! self::is_default_gravatar( $avatar_url ) ) {
+		if ( $avatar_url && self::is_avatar_url_usable( $avatar_url ) ) {
 			return $avatar_url;
 		}
 
@@ -313,36 +287,72 @@ class PSource_Chat_Avatar {
 			preg_match( "/src='([^']*)'/i", $avatar_html, $avatar_parts );
 		}
 
-		return isset( $avatar_parts[1] ) && ! empty( $avatar_parts[1] ) ? $avatar_parts[1] : false;
+		return isset( $avatar_parts[1] ) && ! empty( $avatar_parts[1] ) ? html_entity_decode( $avatar_parts[1], ENT_QUOTES, 'UTF-8' ) : false;
 	}
 
 	/**
-	 * Check if a Gravatar URL is a default/fallback image
-	 * 
-	 * @param string $url Avatar URL
-	 * @return bool True if it's a default avatar
+	 * Preserve the legacy guest fallback for default Gravatar images.
+	 *
+	 * @param string $url Avatar URL.
+	 * @return bool
 	 */
 	private static function is_default_gravatar( $url ) {
-		// Check for common default avatar indicators
-		$default_indicators = array(
-			'mystery-man',
-			'mm.png',
-			'default=',
-			'd=mm',
-			'd=blank',
-			'd=identicon',
-			'd=wavatar',
-			'd=monsterid',
-			'd=retro'
-		);
-
-		foreach ( $default_indicators as $indicator ) {
+		foreach ( array( 'mystery-man', 'mm.png', 'default=', 'd=mm', 'd=blank', 'd=identicon', 'd=wavatar', 'd=monsterid', 'd=retro' ) as $indicator ) {
 			if ( strpos( $url, $indicator ) !== false ) {
 				return true;
 			}
 		}
-
 		return false;
+	}
+
+	/**
+	 * Prime member IDs for a set of stored chat records in one database query.
+	 *
+	 * @param array $records Chat rows or participant records.
+	 * @return void
+	 */
+	public static function prime_user_ids( $records ) {
+		global $wpdb;
+		$hashes = array();
+		foreach ( $records as $record ) {
+			if ( isset( $record->user_type, $record->auth_hash ) && $record->user_type === 'wordpress'
+				&& is_string( $record->auth_hash ) && preg_match( '/^[a-f0-9]{32}$/D', $record->auth_hash )
+				&& ! array_key_exists( $record->auth_hash, self::$user_ids_by_hash ) ) {
+				$hashes[ $record->auth_hash ] = $record->auth_hash;
+			}
+		}
+		if ( ! $hashes ) {
+			return;
+		}
+		$placeholders = implode( ',', array_fill( 0, count( $hashes ), '%s' ) );
+		$users = $wpdb->get_results( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE MD5(ID) IN ($placeholders)", array_values( $hashes ) ) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			error_log( 'PS Chat: avatar user lookup failed: ' . $wpdb->last_error );
+			return;
+		}
+		foreach ( $hashes as $hash ) {
+			self::$user_ids_by_hash[ $hash ] = 0;
+		}
+		foreach ( $users as $user ) {
+			self::$user_ids_by_hash[ md5( (string) $user->ID ) ] = (int) $user->ID;
+		}
+	}
+
+	/**
+	 * Resolve a stored record's current member avatar, preserving guest avatars.
+	 *
+	 * @param object $record Stored chat record.
+	 * @param int $size Avatar size.
+	 * @return string Avatar URL.
+	 */
+	public static function get_record_avatar( $record, $size = 96 ) {
+		if ( isset( $record->user_type, $record->auth_hash ) && $record->user_type === 'wordpress' ) {
+			self::prime_user_ids( array( $record ) );
+			if ( ! empty( self::$user_ids_by_hash[ $record->auth_hash ] ) ) {
+				return self::get_avatar( self::$user_ids_by_hash[ $record->auth_hash ], $size );
+			}
+		}
+		return self::get_safe_avatar_url( isset( $record->avatar ) ? $record->avatar : '', $size );
 	}
 
 	/**
@@ -412,12 +422,12 @@ class PSource_Chat_Avatar {
 		// Try modern method first
 		$avatar_url = self::get_avatar( $user_id, 96, false );
 		
-		// If we got the placeholder, try the legacy method as backup
-		if ( $avatar_url === self::$default_placeholder && ! empty( $user_email ) ) {
+		// Guests have no user ID, so resolve their email using the legacy method.
+		if ( intval( $user_id ) <= 0 && $avatar_url === self::$default_placeholder && ! empty( $user_email ) ) {
 			$legacy_avatar = get_avatar( $user_email, 96, '', $user_name );
 			if ( $legacy_avatar ) {
 				$extracted_url = self::extract_avatar_url( $legacy_avatar );
-				if ( $extracted_url && ! self::is_default_gravatar( $extracted_url ) ) {
+				if ( $extracted_url && ! self::is_default_gravatar( $extracted_url ) && self::is_avatar_url_usable( $extracted_url ) ) {
 					$avatar_url = $extracted_url;
 				}
 			}

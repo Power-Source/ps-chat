@@ -74,6 +74,13 @@ class Sanction_Test_DB {
 		return $row && ( $row['expires_at'] === 0 || $row['expires_at'] > $now ) ? $row : null;
 	}
 	public function get_var( $query ) {
+		if ( strpos( $query, 'SELECT COUNT(*)' ) !== false ) {
+			if ( $this->fail ) { $this->last_error = 'test failure'; return null; }
+			list( $blog, $now ) = $this->args;
+			return count( array_filter( isset( $this->ip_rows[$blog] ) ? $this->ip_rows[$blog] : array(), function ( $row ) use ( $now ) {
+				return $row['kind'] === 'ban' && ! empty( $row['read_denied'] ) && ( $row['expires_at'] === 0 || $row['expires_at'] > $now );
+			} ) );
+		}
 		if ( strpos( $query, "ip_verified=1" ) !== false ) {
 			if ( $this->args === array( 9, 1, 'room', 'page' ) ) return '192.0.2.9';
 			return $this->args === array( 7, 1, 'room', 'page' ) && strpos( $query, "user_type IN ('wordpress','public_user')" ) !== false ? '192.0.2.9' : null;
@@ -251,6 +258,10 @@ check_sanction( PSource_Chat_Sanctions::active( 20 ) === null, 'Allowed accounts
 check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 20, 'ban', 0, false, '' ) ), 'Allowed accounts cannot be sanctioned.' );
 $_SERVER['REMOTE_ADDR'] = '192.0.2.9';
 $GLOBALS['wpdb']->ip_rows[1]['192.0.2.9'] = array( 'kind' => 'ban', 'read_denied' => 1, 'expires_at' => time() + 300 );
+check_sanction( ! PSource_Chat_Sanctions::background_read_allowed(), 'An active IP read ban prevents background authorization.' );
+$GLOBALS['blog'] = 2;
+check_sanction( PSource_Chat_Sanctions::background_read_allowed(), 'IP bans on another site do not prevent background authorization.' );
+$GLOBALS['blog'] = 1;
 $GLOBALS['user'] = 20;
 check_sanction( PSource_Chat_Sanctions::current_user_cannot_write(), 'Account exemptions must not bypass IP restrictions.' );
 $GLOBALS['user'] = 30;
@@ -258,6 +269,7 @@ $_SERVER['REMOTE_ADDR'] = '192.0.2.30';
 $GLOBALS['allowed_user_ids'] = array();
 check_sanction( PSource_Chat_Sanctions::active( 20 )['expires_at'] === 0, 'Removing an exemption restores an existing ban.' );
 check_sanction( PSource_Chat_Sanctions::save_ip( '192.0.2.9', 'ban', 0, false, '' ) === true, 'A permanent guest IP ban can be stored.' );
+check_sanction( PSource_Chat_Sanctions::background_read_allowed(), 'An IP write-only ban does not prevent background read authorization.' );
 $_SERVER['REMOTE_ADDR'] = '192.0.2.9';
 check_sanction( PSource_Chat_Sanctions::active_ip()['expires_at'] === 0, 'A permanent IP ban remains active without expiry.' );
 $_SERVER['REMOTE_ADDR'] = '192.0.2.30';
@@ -272,6 +284,7 @@ $_POST['chat']['allowed_user_ids'] = "20\n999";
 $chat->process_panel_actions();
 check_sanction( $chat->_admin_notice_messages_key === 'invalid-allowed-users' && $chat->_chat_options['global']['allowed_user_ids'] === array( 20, 30 ), 'An invalid account rejects the entire settings update.' );
 $GLOBALS['wpdb']->fail = true;
+check_sanction( is_wp_error( PSource_Chat_Sanctions::background_read_allowed() ), 'Failed background IP checks must report an error.' );
 check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && ! psource_chat_session_access( $session ), 'Database errors must fail closed.' );
 $GLOBALS['wpdb']->fail = false;
 $GLOBALS['wpdb']->last_error = '';
