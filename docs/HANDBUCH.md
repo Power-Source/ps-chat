@@ -158,9 +158,7 @@ voraus.
 ### Freundschaft über die Moderationsleiste
 
 Wenn PS Community mit Freundschaften aktiv ist, sehen Moderatoren an
-Nachrichten anderer angemeldeter Mitglieder ein Freundschaftssymbol:
-
-![Symbol zum Senden einer Freundschaftsanfrage](images/moderationsleiste-freundschaft.png)
+Nachrichten anderer angemeldeter Mitglieder ein Freundschaftssymbol.
 
 Ein Klick sendet eine Anfrage über PS Community. Bei bestehender Freundschaft
 erscheint ein Häkchen, bei einer ausstehenden Anfrage drei Punkte. Der
@@ -212,8 +210,15 @@ Dauer `0` für einen dauerhaften Bann.
 
 Unter **PS-Chat → Chat-Sperren → Stufe für Stummschaltungen** wählst Du
 websiteweit zwischen **Schreiben sperren** (Standard) und **Schreiben sperren
-und vorhandene Nachrichten bis zur Aufhebung ausblenden**. In der zweiten
-Stufe erscheinen vorhandene Nachrichten des stummgeschalteten Kontos oder
+und vorhandene Nachrichten bis zur Aufhebung ausblenden**. Wähle die
+gewünschte Stufe und klicke auf **Moderationsstufe speichern**.
+
+![Moderationsstufe und Sperrverwaltung mit Beispieldaten](images/admin-chat-sperren.png)
+
+*Beispiel aus einer isolierten Testinstallation: Die Sperre und das Konto sind
+frei erfunden.*
+
+In der zweiten Stufe erscheinen vorhandene Nachrichten des stummgeschalteten Kontos oder
 der überprüften IP-Adresse als neutraler Platzhalter. Sie werden nicht
 gelöscht und nach Ablauf oder Aufhebung der Stummschaltung wieder angezeigt.
 Die Einstellung betrifft auch öffentlich angezeigte Chatprotokolle und neue
@@ -249,7 +254,15 @@ dort die WordPress-Löschfunktion verwenden. Beachte deren Warnungen und
 Bestätigungsschritte: Eine Netzwerklöschung kann auch Inhalte des Kontos auf
 anderen Websites entfernen.
 
-![Verwaltung der Chat-Sperren](images/admin-chat-sperren.png)
+So verwaltest Du eine Kontosperre:
+
+1. Öffne **PS-Chat → Chat-Sperren** und trage die WordPress-Benutzer-ID ein.
+2. Wähle **Stummschalten** oder **Bannen** und gib die Dauer in Minuten an.
+   Nur für einen dauerhaften Bann verwendest Du `0`.
+3. Optional kannst Du beim Bann auch den Lesezugriff sperren und einen
+   internen Grund eintragen. Klicke auf **Sperre speichern**.
+4. Um eine Maßnahme vorzeitig zu beenden, wähle in der Sperrliste
+   **Aufheben** neben dem entsprechenden Eintrag.
 
 Die Sperren gelten pro Website, auch wenn derselbe Netzwerk-Chat auf mehreren
 Websites erscheint. Sie gelten auch beim Lesen und Schreiben im separaten
@@ -316,22 +329,47 @@ E-Mail-Sperrliste ist von der zeitlich begrenzten Sperrverwaltung getrennt.
 
 ### Support-Meldungen
 
-Unter **PS-Chat → Allgemein → Support-Meldungen** können Administratoren
-Meldungen aktivieren, eine vorhandene PS-Support-Kategorie auswählen und die
-Meldegründe zeilenweise festlegen. PS Support muss aktiv sein. Die Einstellung
-gilt für die gesamte Website und übersteuert die einzelnen Chats.
+#### Einrichtung
 
-Unter **Empfänger der Systemnachrichten** können Administratoren die
-Administratoren und Chat-Moderatoren der Website auswählen, die über neue
-Meldungen informiert werden. Bei jeder erfolgreichen Meldung schreibt
-**System** einen neutralen Hinweis in einen gemeinsamen privaten Chat. Ohne
+1. Aktiviere PS Support und lege dort eine passende Ticketkategorie an.
+2. Öffne **PS-Chat → Einstellungen → Support-Meldungen** und wähle bei
+   **Meldungen aktivieren** die Einstellung **Aktiviert**.
+3. Wähle die vorhandene **Support-Kategorie** und trage unter
+   **Meldegründe** einen Grund pro Zeile ein.
+4. Wähle unter **Empfänger der Systemnachrichten** die gewünschten
+   Administratoren und Chat-Moderatoren aus. Für mehrere Einträge nutze
+   Strg beziehungsweise Cmd.
+5. Klicke auf **Änderungen speichern**. Die Einstellung gilt für die gesamte
+   Website und übersteuert die einzelnen Chats.
+
+![Einstellungen für Support-Meldungen und Empfänger mit Beispieldaten](images/admin-support-meldungen.png)
+
+*Beispiel aus einer isolierten Testinstallation mit frei erfundenen Konten und
+einer Beispielkategorie.*
+
+#### Meldung und Systemchat
+
+1. Ein angemeldeter Teilnehmer wählt **Melden** an einer Nachricht einer
+   anderen Person und gibt im Dialog die Nummer des Meldegrunds ein.
+2. PS Chat erstellt ein Ticket für das meldende Konto. Die Bestätigung zeigt
+   die Ticketnummer. Falls ein Fehler angezeigt wird, prüfe die Rückmeldung,
+   bevor Du eine weitere Meldung versuchst.
+3. Bei erfolgreicher Meldung schreibt **System** einen neutralen Hinweis in
+   den gemeinsamen privaten Chat der ausgewählten Empfänger. Berechtigte
+   Mitarbeiter öffnen den zugehörigen Fall in PS Support.
+
+![Neutraler Hinweis im Systemchat mit Beispieldaten](images/systemchat-hinweis.png)
+
+*Beispiel aus der isolierten Testinstallation; der Hinweis wurde zu
+Demonstrationszwecken erzeugt.*
+
+Ohne
 ausgewählte Empfänger wird keine Systemnachricht gesendet. Entfernte
 Empfänger und Personen, denen die Moderationsberechtigung entzogen wurde,
 verlieren den Zugriff; weitere Teilnehmer können nicht über den Chat
 eingeladen werden. Eine neue Meldung öffnet den Chat bei Bedarf wieder.
 Der Hinweis enthält weder den vertraulichen Chatverlauf noch einen
-Moderationslink. Den zugehörigen Fall bearbeiten berechtigte Mitarbeiter in
-PS Support.
+Moderationslink.
 
 Angemeldete Teilnehmer können Nachrichten anderer Personen über **Melden**
 an PS Support übergeben. PS Chat erstellt ein Ticket für das meldende Konto.

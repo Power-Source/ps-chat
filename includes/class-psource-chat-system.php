@@ -88,7 +88,7 @@ class PSource_Chat_System {
 				$user = get_userdata( $user_id );
 				$hash = md5( (string) $user_id );
 				$existing = $wpdb->get_row( $wpdb->prepare(
-					"SELECT id, message, archived FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND auth_hash=%s LIMIT 1",
+					"SELECT id, message, archived, deleted FROM $table WHERE blog_id=%d AND chat_id=%s AND session_type=%s AND auth_hash=%s LIMIT 1",
 					0, $id, 'invite', $hash
 				) );
 				if ( $wpdb->last_error ) {
@@ -96,7 +96,7 @@ class PSource_Chat_System {
 					return new WP_Error( 'system_chat_database', __( 'Die Systembenachrichtigung konnte nicht zugestellt werden.', 'psource-chat' ) );
 				}
 				$current = $existing ? maybe_unserialize( $existing->message ) : false;
-				if ( $existing && $existing->archived === 'no' && is_array( $current ) && isset( $current['invite-status'] ) && $current['invite-status'] === 'accepted' ) {
+				if ( $existing && $existing->archived === 'no' && $existing->deleted !== '' && is_array( $current ) && isset( $current['invite-status'] ) && $current['invite-status'] === 'accepted' ) {
 					continue;
 				}
 				$row = array(
@@ -106,8 +106,8 @@ class PSource_Chat_System {
 					'archived' => 'no', 'user_type' => 'wordpress',
 				);
 				$result = $existing
-					? $wpdb->update( $table, $row, array( 'id' => (int) $existing->id ) )
-					: $wpdb->insert( $table, array_merge( array( 'blog_id' => 0, 'chat_id' => $id, 'session_type' => 'invite', 'log_id' => 0 ), $row ) );
+					? $wpdb->update( $table, $row, array( 'id' => (int) $existing->id ), array_fill( 0, count( $row ), '%s' ), array( '%d' ) )
+					: $wpdb->insert( $table, array_merge( array( 'blog_id' => 0, 'chat_id' => $id, 'session_type' => 'invite', 'log_id' => 0 ), $row ), array_merge( array( '%d', '%s', '%s', '%d' ), array_fill( 0, count( $row ), '%s' ) ) );
 				if ( $result === false ) {
 					error_log( 'PS Chat: system invitation save failed: ' . $wpdb->last_error );
 					return new WP_Error( 'system_chat_database', __( 'Die Systembenachrichtigung konnte nicht zugestellt werden.', 'psource-chat' ) );
@@ -119,7 +119,7 @@ class PSource_Chat_System {
 				'auth_hash' => $host['auth_hash'], 'user_type' => 'system', 'ip_address' => '',
 				'message' => __( 'Eine neue Chatmeldung wurde erstellt. Bitte prüfe PS Support.', 'psource-chat' ),
 				'moderator' => 'yes', 'deleted' => 'no', 'archived' => 'no', 'log_id' => 0,
-			) );
+			), array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d' ) );
 			if ( $result === false ) {
 				error_log( 'PS Chat: system notification save failed: ' . $wpdb->last_error );
 				return new WP_Error( 'system_chat_database', __( 'Die Systembenachrichtigung konnte nicht zugestellt werden.', 'psource-chat' ) );

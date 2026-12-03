@@ -49,13 +49,15 @@ class System_Test_DB {
 		}
 		return null;
 	}
-	public function insert( $table, $row ) {
+	public function insert( $table, $row, $formats = null ) {
 		if ( $this->fail ) { $this->last_error = 'simulated failure'; return false; }
+		if ( ! is_array( $formats ) || count( $formats ) !== count( $row ) || $formats[ array_search( 'deleted', array_keys( $row ), true ) ] !== '%s' ) throw new RuntimeException( 'Deleted state must be stored as a string.' );
 		$row['id'] = count( $this->rows ) + 1;
 		$this->rows[] = $row;
 		return 1;
 	}
-	public function update( $table, $row, $where ) {
+	public function update( $table, $row, $where, $formats = null, $where_formats = null ) {
+		if ( ! is_array( $formats ) || count( $formats ) !== count( $row ) || $formats[ array_search( 'deleted', array_keys( $row ), true ) ] !== '%s' ) throw new RuntimeException( 'Updated deleted state must be stored as a string.' );
 		foreach ( $this->rows as &$existing ) {
 			if ( $existing['id'] === $where['id'] ) { $existing = array_merge( $existing, $row ); return 1; }
 		}
@@ -105,6 +107,8 @@ check_system( $notice['name'] === 'System' && $notice['user_type'] === 'system' 
 check_system( PSource_Chat_System::notify() === true && count( $GLOBALS['wpdb']->rows ) === 4, 'Subsequent reports reuse the same invitations and conversation.' );
 $GLOBALS['wpdb']->rows[0]['archived'] = 'yes';
 check_system( PSource_Chat_System::notify() === true && $GLOBALS['wpdb']->rows[0]['archived'] === 'no', 'A new notification reopens an archived conversation.' );
+$GLOBALS['wpdb']->rows[1]['deleted'] = '';
+check_system( PSource_Chat_System::notify() === true && $GLOBALS['wpdb']->rows[1]['deleted'] === 'no', 'A malformed invitation state is repaired.' );
 $GLOBALS['wpdb']->fail = true;
 check_system( is_wp_error( PSource_Chat_System::notify() ) && $GLOBALS['wpdb']->locks === 0, 'Database failures must be explicit and release the lock.' );
 $GLOBALS['wpdb']->fail = false;
