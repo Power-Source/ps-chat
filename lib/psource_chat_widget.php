@@ -141,15 +141,17 @@ if (!class_exists('PSOURCEChatWidget')) {
 				$instance,
 				$psource_chat->_chat_options_defaults['fonts_list'],
 				$this->get_field_name( 'ui' ),
-				$this->get_field_id( 'ui_' )
+				$this->get_field_id( 'ui_' ),
+				false
 			);
 			PSource_Chat_Mobile_Styles::render_fields(
 				$this->get_field_name( 'mobile_styles' ),
 				$this->get_field_id( 'mobile_styles' ),
 				isset( $instance['mobile_styles'] ) ? $instance['mobile_styles'] : array(),
 				$psource_chat->_chat_options_defaults['fonts_list'],
-				__( 'Mobile Styles für dieses Widget', 'psource-chat' ),
-				__( 'Leere Felder übernehmen die mobilen Vorgaben des Widgetchats. Größen mit Einheit angeben, z. B. 30px oder 90%. Farben als Hexwert, z. B. #ffffff.', 'psource-chat' )
+				__( 'Mobile Darstellung dieses Widgets', 'psource-chat' ),
+				__( 'Leere Felder übernehmen die mobilen Vorgaben des Widgetchats. Größen mit Einheit angeben, z. B. 30px oder 90%. Farben als Hexwert, z. B. #ffffff.', 'psource-chat' ),
+				false
 			);
 			?>
 			<p>
@@ -188,7 +190,7 @@ if (!class_exists('PSOURCEChatWidget')) {
 			$instance = $this->convert_settings_keys($instance);
 			if ( isset( $new_instance['ui'] ) ) {
 				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
-					if ( ! empty( $new_instance['ui'][ $key ] ) ) {
+					if ( isset( $new_instance['ui'][ $key ] ) && $new_instance['ui'][ $key ] !== '' ) {
 						$instance[ $key ] = $new_instance['ui'][ $key ];
 					} else {
 						unset( $instance[ $key ] );

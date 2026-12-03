@@ -153,31 +153,55 @@ Leiste seitlich scrollen. Die Einstellung gilt für die jeweilige Chatart
 beziehungsweise bei Gruppen für den jeweiligen Gruppenchat. Für private
 Chats gibt es unter **Frontendchat → Nachrichteneingabe** eine eigene
 gemeinsame Vorgabe. Bleibt diese leer, gilt die Höhe des Frontendchats.
+Unter **Nachrichteneingabe → Sendenschaltfläche Position** platziert
+**Inline** das Senden-Icon innerhalb des Eingabefelds. Die Schaltfläche
+muss dafür unter **Sendenschaltfläche anzeigen** aktiviert sein; ihre
+Beschriftung dient beim Icon als zugänglicher Name.
 Der Hintergrund um die Nachrichteneingabe verwendet die Hintergrundfarbe der
 Chatbox; die mobilen Werkzeugschaltflächen verwenden die Text- und
 Hintergrundfarbe der Nachrichteneingabe.
 
-Unter **Box Aussehen → Mobile Styles** können Breite, Höhe, Titel, Farben,
+Unter **Box Aussehen → Mobile Darstellung …** können Breite, Höhe, Titel, Farben,
 Schriften, Nachrichten, Eingabe und Teilnehmerliste getrennt für die mobile
 Ansicht angepasst werden. Leere Felder übernehmen die normale Darstellung;
-Größen benötigen eine Einheit wie `px`, `%` oder `rem`, Farben einen
-Hexwert. Die Vorgaben gelten bis 768 Pixel und für tatsächlich gruppierte
+Größen benötigen eine Einheit wie `px`, `%` oder `rem`. Die Einstellungen
+sind nach Chatbox, Nachrichten, Eingabe und Teilnehmerleiste aufklappbar
+gegliedert. Farben und Deckkraft lassen sich im Farbwähler einstellen.
+Die Vorgaben gelten bis 768 Pixel und für tatsächlich gruppierte
 Chats auch bei breiteren Fenstern. Gruppen verwenden ihre eigenen
 Gruppeneinstellungen. Widget-Instanzen können einzelne mobile Vorgaben unter
 **Design → Widgets** überschreiben; leere Widget-Felder übernehmen die
 mobile Vorgabe des Widgetchats. Für private Chats gibt es im
-Frontendchat eigene gemeinsame Mobile-Styles.
+Frontendchat eigene gemeinsame Mobile-Styles. Im Chat-Einfügedialog lassen
+sich Mobile-Styles für einzelne Seiten- und Beitragschats festlegen. Diese
+überschreiben die mobilen Vorgaben der Chatart; leere Felder übernehmen sie.
+Die Schaltfläche **Standards** entfernt auch die individuellen Mobile-Styles.
+Im Shortcode stehen sie beispielsweise als
+`mobile_style_box_width="90%"` oder `mobile_style_box_background_color="#12345680"`.
 
-Unter **Box Aussehen → Icons und Dropdownmenü** lassen sich die Farben der
-Titel-Icons, des Einstellungsmenüs und der Werkzeugschaltflächen anpassen.
+Unter **Einstellungen → Darstellung** lassen sich globale Vorgaben für
+Titel, Nachrichtenblasen, Eingabe, Werkzeugleiste, Teilnehmerleiste und
+Menüs sowie Emoji-Auswahl, Nachrichtenaktionen, Dateianhänge, Linkvorschauen
+und die Gastanmeldung festlegen. Dazu gehören je nach Bereich Farben,
+Abstände, Rahmen, Rundungen und Schriften. Unter **Box Aussehen →
+Darstellung: Icons, Menüs und Chatbereiche** lassen sie sich für eine
+Chatart überschreiben.
+Ausgefüllte Felder in diesem Bereich haben Vorrang vor den älteren
+Darstellungsfeldern derselben Chatart. Sollen dort andere Werte als die
+globalen Vorgaben gelten, müssen sie in den entsprechenden neuen Feldern
+der Chatart oder Instanz eingetragen werden.
 Für das Dropdown stehen außerdem Schrift und Schriftgröße zur Auswahl;
 „Vom Theme übernehmen“ verwendet die Schrift beziehungsweise Schriftgröße
-des umgebenden Themes. Leere Felder behalten die jeweilige Vorgabe; Farben
-werden als Hexwerte wie `#ffffff` eingegeben. Die Einstellungen gelten je
-Chatart; Beitrags- und Seitenchats können im Chat-Einfügedialog, Gruppenchats
-in ihren Gruppeneinstellungen und Widgetchats unter **Design → Widgets**
-individuell angepasst werden. Leere Widget- und Gruppenfelder übernehmen die
-Vorgaben der jeweiligen Chatart. Farbige Emojis behalten ihre eigenen Farben.
+des umgebenden Themes. Farben lassen sich über den Farbwähler auswählen oder
+als Hexwerte wie `#ffffff` eingeben. Der Regler **Deckkraft** reicht von
+0 % (durchsichtig) bis 100 % (undurchsichtig); Transparenz wird als
+achtstelliger Hexwert gespeichert, etwa `#ffffff80`. Mit **Leeren** wird
+wieder die jeweilige Vorgabe übernommen. Die Darstellungs- und Mobile-Styles
+sind in aufklappbare Kategorien gegliedert. Beitrags- und Seitenchats können
+im Chat-Einfügedialog, Gruppenchats in ihren Gruppeneinstellungen und
+Widgetchats unter **Design → Widgets** individuell angepasst werden. Leere
+Instanzfelder übernehmen die Vorgaben der jeweiligen Chatart und danach die
+globalen Vorgaben. Farbige Emojis behalten ihre eigenen Farben.
 
 ### Widgetchat
 
@@ -229,12 +253,15 @@ Aktionen getrennt für Mitglieder und Gäste auswählen. Das Menü erscheint an
 anderen Teilnehmern, sofern für deren Anmeldeart mindestens eine Aktion
 aktiviert ist. Öffne es durch Anklicken oder Antippen des Namens oder Avatars,
 per Rechtsklick oder durch etwa 0,6 Sekunden langes Drücken auf dem Touchscreen.
-Die Aktion **Erwähnen** im Menü fügt den Namen in das Nachrichtenfeld ein.
+Das Menü bleibt innerhalb der Chatbox und passt seine Größe an die verfügbaren
+Aktionen an; bei Platzmangel wird es scrollbar. Die Aktion **@: Erwähnen**
+fügt den Namen in das Nachrichtenfeld ein.
 Ist für einen Eintrag kein Menü aktiviert, fügt ein Klick weiterhin direkt eine
 Erwähnung ein. Ist unter
 **Mitglieder** die Aktion **Eigenen Chat-Status ändern** aktiviert, können
-angemeldete Mitglieder über ihren eigenen Eintrag den Chat-Status auf Online,
-Abwesend oder Offline stellen. Der aktuelle Status ist hervorgehoben. Bei
+angemeldete Mitglieder über ihren eigenen Eintrag den Chat-Status in einer
+kompakten Auswahl auf Online, Abwesend oder Offline stellen. Ein farbiger
+Punkt zeigt den aktuellen Status. Bei
 bereits gespeicherten Einstellungen muss die neue Aktion ausdrücklich
 aktiviert werden. Gäste können keinen Kontostatus ändern. Bei Abwesend oder
 Offline werden eingehende private Einladungen nicht angezeigt; laufende Chats

@@ -12,7 +12,7 @@ class PSource_Chat_Reports {
 	}
 
 	public static function admin_menu() {
-		add_submenu_page( null, __( 'Chat-Meldung moderieren', 'psource-chat' ), __( 'Chat-Meldung moderieren', 'psource-chat' ), 'read', 'psource-chat-report-action', array( __CLASS__, 'admin_page' ) );
+		add_submenu_page( '', __( 'Chat-Meldung moderieren', 'psource-chat' ), __( 'Chat-Meldung moderieren', 'psource-chat' ), 'read', 'psource-chat-report-action', array( __CLASS__, 'admin_page' ) );
 	}
 
 	private static function authorized_report( $ticket_id, $moderation = false ) {

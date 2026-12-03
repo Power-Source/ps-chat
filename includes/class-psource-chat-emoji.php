@@ -354,14 +354,15 @@ class PSource_Chat_Emoji {
         /* Modern Emoji Picker Styles - Overlay innerhalb Chatbox */
         .psource-chat-emoji-picker {
             position: fixed;
-            background: #ffffff;
+            background: var(--psource-chat-emoji-background, #ffffff);
             display: none;
             z-index: 10000;
             width: 320px;
             max-width: calc(100vw - 24px);
             max-height: min(360px, calc(100vh - 24px));
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            border-radius: 8px;
+            border-color: var(--psource-chat-emoji-border, #e1e5e9);
+            border-radius: var(--psource-chat-emoji-radius, 8px);
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
             padding: 0px;
             box-sizing: border-box;
@@ -390,7 +391,7 @@ class PSource_Chat_Emoji {
         
         .psource-chat-emoji-header {
             padding: 12px;
-            border-bottom: 1px solid #e1e1e1;
+            border-bottom: 1px solid var(--psource-chat-emoji-border, #e1e1e1);
             display: flex;
             gap: 6px;
             align-items: center;
@@ -400,7 +401,7 @@ class PSource_Chat_Emoji {
         .psource-chat-emoji-search {
             flex: 1;
             padding: 8px 12px;
-            border: 1px solid #ddd;
+            border: 1px solid var(--psource-chat-emoji-border, #ddd);
             border-radius: 4px;
             font-size: 14px;
             outline: none;
@@ -411,6 +412,14 @@ class PSource_Chat_Emoji {
         
         .psource-chat-emoji-search:focus {
             border-color: #007cba;
+        }
+
+        .psource-chat-emoji-picker.psource-chat-emoji-has-search-background .psource-chat-emoji-search {
+            background-color: var(--psource-chat-emoji-search-background) !important;
+        }
+
+        .psource-chat-emoji-picker.psource-chat-emoji-has-search-color .psource-chat-emoji-search {
+            color: var(--psource-chat-emoji-search-color) !important;
         }
         
         .psource-chat-emoji-close {
@@ -439,8 +448,8 @@ class PSource_Chat_Emoji {
         
         .psource-chat-emoji-categories {
             display: flex;
-            border-bottom: 1px solid #e1e1e1;
-            background: #f8f9fa;
+            border-bottom: 1px solid var(--psource-chat-emoji-border, #e1e1e1);
+            background: var(--psource-chat-emoji-categories-background, #f8f9fa);
             padding: 4px;
             gap: 2px;
             flex-shrink: 0;
@@ -466,7 +475,7 @@ class PSource_Chat_Emoji {
         }
         
         .psource-chat-emoji-category-tab.active {
-            background: #007cba;
+            background: var(--psource-chat-emoji-active-background, #007cba);
             color: white;
         }
         

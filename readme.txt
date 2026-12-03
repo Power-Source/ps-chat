@@ -42,7 +42,7 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 == ChangeLog ==
 
 = 1.1.8 =
-* Darstellung: Moderne Dropdown-Icons sowie Farben und Dropdown-Schrift für Chatarten und einzelne Chats anpassbar
+* Darstellung: Moderne Dropdown-Icons sowie Farben und Dropdown-Schrift für Chatarten und einzelne Chats anpassbar; Farbauswahl im Stil der übrigen Einstellungen
 * Emoji-Picker: Öffnet sich am Eingabebereich und passt sich dem verfügbaren Platz an
 * Integration: Optionale Anbindung an PSOURCE Push Management für Website-, Netzwerk-, Beitrags-, Seiten-, Widget-, Dashboard-, private und Gruppenchats mit zentraler Abo-Verwaltung und Netzwerksteuerung
 * Push: Private Nachrichten und Einladungen öffnen den zugehörigen Chat; Widget- und Beitragschat-Instanzen können einzeln von Push ausgenommen werden
@@ -50,6 +50,10 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 * Voraussetzungen: PHP 8.2 oder neuer für das gesamte Plugin erforderlich
 * Benutzerliste: Eigenen Chat-Status über das Teilnehmermenü ändern, wenn die Aktion aktiviert ist
 * Benutzerliste: Teilnehmermenü direkt über Avatar oder Namen öffnen, ohne zusätzliche Punkte; Erwähnen bleibt als Menüaktion verfügbar
+* Darstellung: Flexibles Teilnehmermenü innerhalb der Chatbox mit kompakter Statusauswahl; globale und individuelle Einstellungen für Teilnehmerleiste, Chatbereiche, Menüs, Emoji-Auswahl und Medien; Darstellung und Mobile-Styles nach Bereichen gegliedert, Farbwähler mit Deckkraft
+* Mobile-Styles: Individuelle Einstellungen im Chat-Einfügedialog überschreiben die Vorgaben für Seiten- und Beitragschats; leere Felder erben die Vorgaben
+* Nachrichteneingabe: Senden-Icon optional innerhalb des Eingabefelds positionieren
+* Fix: PHP-Warnungen beim versteckten Moderationsmenü und irreführende Metadaten-Speicherfehler bei unveränderten Werten behoben
 * Fix: Einheitliche aktuelle Profilbilder für Mitglieder in Nachrichten, Teilnehmerlisten und Einladungen; PS Community hat Vorrang
 
 = 1.1.7 =

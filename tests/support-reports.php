@@ -63,6 +63,7 @@ function wp_unslash( $value ) { return $value; }
 function check_admin_referer( $action ) { if ( empty( $_POST['nonce'] ) || $_POST['nonce'] !== 'valid' ) throw new RuntimeException( 'nonce' ); }
 function wp_die( $message, $title = '', $args = array() ) { throw new RuntimeException( 'denied' ); }
 function wp_safe_redirect( $url ) { throw new RuntimeException( 'redirect' ); }
+function add_submenu_page( $parent, $title, $menu_title, $capability, $slug, $callback ) { $GLOBALS['report_menu'] = array( $parent, $capability, $slug, $callback ); }
 
 class PSource_Chat_Support {
 	const VERSION = '1';
@@ -123,6 +124,8 @@ class Report_Test_DB {
 }
 require dirname( __DIR__ ) . '/includes/class-psource-chat-reports.php';
 function check_report( $condition, $message ) { if ( ! $condition ) throw new RuntimeException( $message ); }
+PSource_Chat_Reports::admin_menu();
+check_report( $GLOBALS['report_menu'] === array( '', 'read', 'psource-chat-report-action', array( 'PSource_Chat_Reports', 'admin_page' ) ), 'The hidden moderation page must use a string parent and preserve its access and callback.' );
 
 $GLOBALS['blog'] = 1;
 $GLOBALS['access'] = true;

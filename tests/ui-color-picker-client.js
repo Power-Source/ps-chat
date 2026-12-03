@@ -1,0 +1,20 @@
+// Run with: node tests/ui-color-picker-client.js
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const source = fs.readFileSync(path.join(__dirname, '../js/psource-chat-admin-farbtastic.js'), 'utf8');
+const start = source.indexOf('\tfunction parseColor');
+const end = source.indexOf('\n\tfunction initializeColorPickers', start);
+assert(start >= 0 && end > start);
+const colors = vm.runInNewContext('(function () {' + source.slice(start, end) + '; return {parseColor, formatColor}; })()', {});
+assert.strictEqual(colors.parseColor('#abc').color, '#aabbcc');
+assert.strictEqual(colors.parseColor('#12345680').alpha, 128);
+assert.strictEqual(colors.parseColor('#123456').alpha, 255);
+assert.strictEqual(colors.parseColor(' #12345680 ').alpha, 128);
+assert.strictEqual(colors.parseColor('#12345'), null);
+assert.strictEqual(colors.parseColor('#123456;display:none'), null);
+assert.strictEqual(colors.formatColor('#123456', 0), '#12345600');
+assert.strictEqual(colors.formatColor('#123456', 128), '#12345680');
+assert.strictEqual(colors.formatColor('#123456', 255), '#123456');
+console.log('UI color picker client checks passed.');

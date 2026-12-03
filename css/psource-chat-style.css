@@ -170,6 +170,39 @@ div.psource-chat-box div.psource-chat-module-message-area textarea.psource-chat-
     width: 100%;
 }
 
+div.psource-chat-box div.psource-chat-module-message-area div.psource-chat-input-wrapper.psource-chat-input-inline {
+    position: relative;
+}
+
+body.wp-admin div.psource-chat-box.psource-chat-box-site div.psource-chat-module-message-area div.psource-chat-input-wrapper.psource-chat-input-inline {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+div.psource-chat-box div.psource-chat-module-message-area div.psource-chat-input-inline textarea.psource-chat-send {
+    box-sizing: border-box;
+    padding-inline-end: min(calc(var(--psource-chat-control-size, 40px) + 0.5rem), 40%);
+}
+
+div.psource-chat-box div.psource-chat-module-message-area div.psource-chat-input-inline button.psource-chat-send-button {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: calc(40% - 4px);
+    max-height: calc(100% - 8px);
+    min-width: 0 !important;
+    min-height: 0 !important;
+}
+
+div.psource-chat-box div.psource-chat-module-message-area div.psource-chat-input-inline button.psource-chat-send-button:active {
+    transform: translateY(-50%) scale(0.95) !important;
+}
+
+div.psource-chat-box div.psource-chat-module-message-area div.psource-chat-input-inline button.psource-chat-send-button svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
 div.psource-chat-box div.psource-chat-module-message-area ul.psource-chat-send-meta {
     list-style: none;
     margin: 0;

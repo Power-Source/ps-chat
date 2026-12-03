@@ -389,6 +389,7 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 							<li id="psource_chat_interval_tab"><a href="#psource_chat_interval_panel"><span><?php
 										_e( 'Abfrageintervalle', 'psource-chat' ); ?></span></a></li>
 							<li id="psource_chat_push_tab"><a href="#psource_chat_push_panel"><span><?php esc_html_e( 'Push', 'psource-chat' ); ?></span></a></li>
+							<li id="psource_chat_appearance_tab"><a href="#psource_chat_appearance_panel"><span><?php esc_html_e( 'Darstellung', 'psource-chat' ); ?></span></a></li>
 							<?php if ( ! is_network_admin() ) { ?>
 								<li id="psource_chat_file_uploads_tab">
 									<a href="#psource_chat_file_uploads_panel"><span><?php
@@ -421,6 +422,15 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 						</div>
 						<div id="psource_chat_push_panel" class="chat_panel">
 							<?php psource_chat_form_section_push(); ?>
+						</div>
+						<div id="psource_chat_appearance_panel" class="chat_panel">
+							<?php
+							$ui_values = array();
+							foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+								$ui_values[ $key ] = $psource_chat->get_option( $key, 'global' );
+							}
+							PSource_Chat_UI_Styles::render_fields( $ui_values, $psource_chat->_chat_options_defaults['fonts_list'] );
+							?>
 						</div>
 						<?php if ( ! is_network_admin() ) { ?>
 							<div id="psource_chat_file_uploads_panel" class="chat_panel">

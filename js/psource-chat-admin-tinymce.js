@@ -59,6 +59,18 @@
 	window.psourceChatClose = closeModal;
 
 	$(document).ready(function () {
+		var mobileFields = $('[name^="chat[mobile_styles]["][data-psource-mobile-style-type]');
+		function mobileKey(field) {
+			var match = /^chat\[mobile_styles\]\[([a-z0-9_]+)\]$/.exec(field.name);
+			return match ? 'mobile_style_' + match[1] : '';
+		}
+		$(window).on('load', function () {
+			mobileFields.each(function () {
+				var key = mobileKey(this);
+				$(this).val(key && Object.prototype.hasOwnProperty.call(psource_chat_shortcode_pairs, key) ? psource_chat_shortcode_pairs[key] : '')
+					.trigger('psource-chat-color-set');
+			});
+		});
 
 		// When the 'Reset' form button is clicked we remove all shortcode parameters. This will force the shortcode to inherit all settings
 		jQuery('input#reset').on('click', function(event) {
@@ -90,7 +102,7 @@
 				//if (chat_form_key == "users_entered_existed_status") {
 				//	continue;
 				//}
-				if ((chat_form_key == "id") || (chat_form_key == "blog_id") || (chat_form_key == "session_type") || (chat_form_key == "session_status") || (chat_form_key == "tinymce_roles") || (chat_form_key == "tinymce_post_types") || (chat_form_key == "update_transient")) {
+				if ((chat_form_key == "id") || (chat_form_key == "blog_id") || (chat_form_key == "session_type") || (chat_form_key == "session_status") || (chat_form_key == "tinymce_roles") || (chat_form_key == "tinymce_post_types") || (chat_form_key == "update_transient") || (chat_form_key == "mobile_styles")) {
 					continue;
 					
 				} else if (chat_form_key == "login_options") {
@@ -168,6 +180,26 @@
 					}
 				}
 			}
+			var invalidMobileStyle = false;
+			mobileFields.each(function () {
+				var field = $(this);
+				var key = mobileKey(this);
+				var value = field.val();
+				var type = field.attr('data-psource-mobile-style-type');
+				if (typeof value === 'string') value = value.trim();
+				if (value === '') return;
+				if (typeof value !== 'string' || !key || /[<>"'&\[\]]/.test(value) ||
+					(type === 'color' && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) ||
+					(type === 'size' && (!/^[0-9]{1,4}(?:\.[0-9]{1,2})?(?:px|em|rem|%|vh|vw)$/.test(value) || parseFloat(value) > 2000))) {
+					invalidMobileStyle = true;
+					field.parents('details').prop('open', true);
+					window.alert(psourceChatTinyMCE.invalidMobileStyle);
+					field.trigger('focus');
+					return false;
+				}
+				output += key + '="' + value + '" ';
+			});
+			if (invalidMobileStyle) return;
 			output += ']';
 
 			insertShortcode(output);

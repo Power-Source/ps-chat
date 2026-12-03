@@ -305,7 +305,7 @@
         /**
          * Upload-Queue beim Senden verarbeiten
          */
-        processQueueOnSend: function($chatBox, callback) {
+        processQueueOnSend: function($chatBox, callback, onError) {
             
             var queuedUploads = this.uploadQueue.filter(function(item) {
                 return item.status === 'queued' && item.chatBox.is($chatBox);
@@ -353,6 +353,9 @@
                     // Keine Vorschau-Updates mehr
                     // PSChatUpload.updateUploadPreview(item);
                 });
+                if (typeof onError === 'function') {
+                    onError(error);
+                }
             });
         },
         

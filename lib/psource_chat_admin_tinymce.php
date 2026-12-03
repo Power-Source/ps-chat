@@ -358,7 +358,7 @@
 		<div class="panel_wrapper">
 			<div id="psource-chat-box-appearance-panel" class="panel current">
 				<?php psource_chat_form_section_information( $form_section ); ?>
-				<?php psource_chat_form_section_container( $form_section ); ?>
+				<?php psource_chat_form_section_container( $form_section, true ); ?>
 			</div>
 			<div id="psource-chat-messages-appearance-panel" class="panel">
 				<?php psource_chat_form_section_messages_wrapper( $form_section ); ?>
@@ -466,10 +466,7 @@
 				}
 				jQuery("#chat_" + attr).val(psource_chat_current_options[attr]);
 				if (jQuery("input#chat_" + attr).hasClass('pickcolor_input')) {
-					jQuery("#chat_" + attr).attr('value', psource_chat_current_options[attr]);
-					jQuery("#chat_" + attr).attr('data-default-color', psource_chat_current_options[attr]);
-					jQuery("#chat_" + attr).css('background-color', psource_chat_current_options[attr]);
-
+					jQuery("#chat_" + attr).trigger('psource-chat-color-set');
 				}
 			}
 		}

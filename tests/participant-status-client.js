@@ -21,41 +21,57 @@ class Element {
         this.attributes = attributes;
         this.handlers = {};
         this.elements = [];
+        this.dataValues = {};
+        this.styles = {};
         this.length = 1;
         this[0] = this;
     }
     addClass() { return this; }
+    removeClass() { return this; }
     attr(key, value) { if (value === undefined) return this.attributes[key]; this.attributes[key] = value; return this; }
+    data(key, value) { if (value === undefined) return this.dataValues[key]; this.dataValues[key] = value; return this; }
     append(...elements) { this.elements.push(...elements); return this; }
     appendTo(parent) { parent.append(this); return this; }
     text(value) { this.attributes.text = value; return this; }
     on(name, callback) { this.handlers[name] = callback; return this; }
+    off() { return this; }
     prop(name, value) { if (value === undefined) return this[name]; this[name] = value; return this; }
     empty() { this.elements = []; return this; }
     children() { return { length: this.elements.length }; }
-    css() { return this; }
+    css(values) { Object.assign(this.styles, values); return this; }
     find() { return empty; }
     filter() { return this; }
     first() { return this; }
     last() { return this; }
     querySelector() { return { getBoundingClientRect: () => ({ top: 10, bottom: 30, right: 100 }) }; }
-    getBoundingClientRect() { return { top: 10, bottom: 30, right: 100 }; }
+    contains(target) { return target === this; }
+    getBoundingClientRect() {
+        return this.tag === 'details'
+            ? { left: 0, top: 0, width: 120, height: 100 }
+            : { left: 20, top: 30, bottom: 50, right: 100 };
+    }
     trigger() { return this; }
-    val(value) { widgetValue = value; return this; }
+    val(value) { if (value === undefined) return this.value; this.value = value; widgetValue = value; return this; }
 }
 const empty = new Element('empty');
 empty.length = 0;
 const list = new Element('ul');
 list.append = function (item) { items.push(item); return this; };
+const box = new Element('box');
+box.clientWidth = 200;
+box.clientHeight = 250;
+box.clientLeft = 0;
+box.clientTop = 0;
 function jquery(selector, attributes) {
     if (selector instanceof Element) return selector;
+    if (selector === context.window) return new Element('window');
     if (selector.startsWith('<')) return new Element(selector.slice(1, -1), attributes);
     if (selector.includes('li#psource-chat-user-')) return empty;
     if (selector.includes('ul.psource-chat-')) return list;
     if (selector === 'div.psource-chat-box details.psource-chat-participant-menu[open]') {
         return { not() { return { prop() {} }; } };
     }
-    if (selector === '#psource-chat-box-room') return new Element('box');
+    if (selector === '#psource-chat-box-room') return box;
     if (selector === '#psource-chat-box-room textarea.psource-chat-send') {
         const textarea = new Element('textarea');
         textarea.val = function (value) { if (value === undefined) return messageValue; messageValue = value; return this; };
@@ -73,9 +89,19 @@ const session = {
     users_list_position: 'above', users_list_show: 'name', session_type: 'site',
     users_list_context_actions: { wordpress: ['status'], public_user: ['status'] }
 };
+const windowEvents = {};
+const documentEvents = {};
 const context = {
     jQuery: jquery,
-    window: { innerWidth: 800, innerHeight: 600, alert: message => errors.push(message) },
+    window: {
+        innerWidth: 800, innerHeight: 600, alert: message => errors.push(message),
+        addEventListener(name, callback) { windowEvents[name] = callback; },
+        removeEventListener(name, callback) { if (windowEvents[name] === callback) delete windowEvents[name]; }
+    },
+    document: {
+        addEventListener(name, callback) { documentEvents[name] = callback; },
+        removeEventListener(name, callback) { if (documentEvents[name] === callback) delete documentEvents[name]; }
+    },
     setTimeout, clearTimeout,
     psource_chat_localized: { settings: {
         ajax_url: '/ajax', nonce: 'nonce', REQUEST_URI: '/',
@@ -95,46 +121,65 @@ function add(hash, type) {
     chat.chat_session_add_user_to_list('room', { auth_hash: hash, name: hash, user_type: type }, 'users');
     return items[items.length - 1];
 }
-function menu(item) { return item.elements.find(element => element.tag === 'details'); }
+function menu(item) { return item.data('participantMenu'); }
 function open(item) {
     const details = menu(item);
     details.open = true;
     details.handlers.toggle.call(details);
-    return details.elements[1].elements.filter(element => element.tag === 'button');
+    return details.elements[1].elements;
 }
 const own = add('self', 'wordpress');
-let buttons = open(own);
-assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Online', 'Away', 'Offline', 'Custom', 'Mention']);
+let entries = open(own);
+let status = entries[0];
+let select = status.elements[1];
+assert.deepStrictEqual(select.elements.map(option => option.attributes.text), ['Online', 'Away', 'Offline', 'Custom']);
+assert.strictEqual(status.elements[0].attributes.class, 'psource-chat-ab-icon psource-chat-ab-icon-available');
+assert.strictEqual(select.val(), 'available');
+assert.strictEqual(entries[1].attributes.text, '@: Mention');
 assert.strictEqual(own.elements[0].attributes['aria-expanded'], 'true');
 assert.strictEqual(menu(own).elements[0].attributes.text, undefined, 'The menu must not render an ellipsis.');
-buttons[4].handlers.click();
+assert(box.elements.includes(menu(own)), 'The menu must be attached to the chat box, outside the scrolling participant list.');
+assert.strictEqual(menu(own).styles.left, '0px');
+assert.strictEqual(menu(own).styles.top, '20px');
+assert.strictEqual(menu(own).elements[1].styles.maxHeight, '250px', 'Menu height must be bounded by the chat box.');
+assert(windowEvents.scroll && documentEvents.click, 'Opening must listen for scrolling and outside clicks.');
+documentEvents.click({ target: new Element('outside') });
+assert(!menu(own).open, 'Clicking outside closes the participant menu.');
+menu(own).handlers.toggle.call(menu(own));
+assert(!windowEvents.scroll && !documentEvents.click, 'Closing must remove positioning and outside-click listeners.');
+entries = open(own);
+select = entries[0].elements[1];
+entries[1].handlers.click();
 assert.strictEqual(messageValue, '@self ', 'The menu must preserve mentioning a participant.');
-assert.strictEqual(buttons[0].attributes['aria-pressed'], 'true');
-buttons[2].handlers.click();
+select.val('away');
+select.handlers.change.call(select);
 assert.strictEqual(request.data.function, 'chat_update_user_status');
 assert.strictEqual(request.data['psource-chat-user-status'], 'away');
 request.success({ success: true, data: { status: 'away' } });
 assert.strictEqual(chat.settings.auth.chat_status, 'away');
-buttons = open(own);
-assert.strictEqual(buttons[2].attributes['aria-pressed'], 'true');
-buttons[1].handlers.click();
+entries = open(own);
+select = entries[0].elements[1];
+assert.strictEqual(select.val(), 'away');
+select.val('unavailable');
+select.handlers.change.call(select);
 request.success({ success: false });
 assert.strictEqual(chat.settings.auth.chat_status, 'away');
 assert.strictEqual(widgetValue, 'away');
 assert.deepStrictEqual(errors, ['Status failed']);
-buttons[1].handlers.click();
+select.val('unavailable');
+select.handlers.change.call(select);
 request.error();
 assert.deepStrictEqual(errors, ['Status failed', 'Status failed']);
 assert(!menu(add('other', 'wordpress')), 'A self-only action must not create a menu for other participants.');
 session.users_list_context_actions.wordpress = ['status', 'invite'];
 let invited;
 chat.chat_process_private_invite = hash => { invited = hash; };
-buttons = open(add('other', 'wordpress'));
-assert.deepStrictEqual(buttons.map(button => button.attributes.text), ['Invite', 'Mention'], 'Other participants must not receive personal status controls.');
-buttons[0].handlers.click();
+entries = open(add('other', 'wordpress'));
+assert.deepStrictEqual(entries.map(button => button.attributes.text), ['Invite', '@: Mention'], 'Other participants must not receive personal status controls.');
+entries[0].handlers.click();
 assert.strictEqual(invited, 'other');
-buttons = open(add('self', ''));
-assert.strictEqual(buttons.length, 5, 'Legacy own invitation records must still allow changing status.');
+entries = open(add('self', ''));
+assert.strictEqual(entries.length, 2, 'Legacy own invitation records must still allow changing status.');
 session.users_list_context_actions.wordpress = [];
 const noMenu = add('self', 'wordpress');
 assert(!menu(noMenu), 'The setting must disable the own status menu.');

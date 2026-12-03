@@ -82,7 +82,7 @@ class PSource_Chat_Mobile_Styles {
 					}
 					break;
 				case 'color':
-					if ( ! preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iD', $value ) ) {
+					if ( ! preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $value ) ) {
 						return false;
 					}
 					break;
@@ -108,25 +108,60 @@ class PSource_Chat_Mobile_Styles {
 	 * @param array $fonts Allowed fonts.
 	 * @param string $title Fieldset title.
 	 * @param string $inheritance_description Optional description of inherited values.
+	 * @param bool $table_layout Whether to use the settings-page table layout.
 	 * @return void
 	 */
-	public static function render_fields( $name, $id, $styles, $fonts, $title, $inheritance_description = '' ) {
+	public static function render_fields( $name, $id, $styles, $fonts, $title, $inheritance_description = '', $table_layout = true ) {
 		$styles = is_array( $styles ) ? $styles : array();
 		if ( $inheritance_description === '' ) {
-			$inheritance_description = __( 'Leere Felder übernehmen die normale Darstellung. Größen mit Einheit angeben, z. B. 30px oder 90%. Farben als Hexwert, z. B. #ffffff.', 'psource-chat' );
+			$inheritance_description = __( 'Leere Felder übernehmen die normale Darstellung. Größen mit Einheit angeben, z. B. 30px oder 90%. Farben und Deckkraft können ausgewählt werden.', 'psource-chat' );
+		}
+		$groups = array(
+			'box' => __( 'Chatbox und Titel', 'psource-chat' ),
+			'message' => __( 'Nachrichten und Metadaten', 'psource-chat' ),
+			'input' => __( 'Nachrichteneingabe', 'psource-chat' ),
+			'participant' => __( 'Teilnehmerleiste', 'psource-chat' ),
+			'other' => __( 'Weitere Einstellungen', 'psource-chat' ),
+		);
+		$grouped = array_fill_keys( array_keys( $groups ), array() );
+		foreach ( self::fields() as $key => $field ) {
+			if ( strpos( $key, 'box_' ) === 0 ) {
+				$group = 'box';
+			} elseif ( strpos( $key, 'row_message_input_' ) === 0 ) {
+				$group = 'input';
+			} elseif ( strpos( $key, 'row_' ) === 0 ) {
+				$group = 'message';
+			} elseif ( strpos( $key, 'users_list_' ) === 0 ) {
+				$group = 'participant';
+			} else {
+				$group = 'other';
+			}
+			$grouped[ $group ][ $key ] = $field;
 		}
 		?>
-		<details class="psource-chat-mobile-style-settings">
-			<summary><?php echo esc_html( $title ); ?></summary>
+		<fieldset class="psource-chat-mobile-style-settings">
+		<details class="psource-chat-ui-style-category">
+			<summary>
+				<?php echo esc_html( $title ); ?>
+				<span class="psource-chat-mobile-style-hint">
+					<span class="psource-chat-mobile-style-hint-open"><?php esc_html_e( 'Einstellungen anzeigen', 'psource-chat' ); ?></span>
+					<span class="psource-chat-mobile-style-hint-close"><?php esc_html_e( 'Einstellungen ausblenden', 'psource-chat' ); ?></span>
+				</span>
+			</summary>
 			<p class="description"><?php echo esc_html( $inheritance_description ); ?></p>
-			<?php foreach ( self::fields() as $key => $field ) :
+			<?php foreach ( $grouped as $group => $fields ) : if ( ! $fields ) continue; ?>
+			<details class="psource-chat-ui-style-category">
+				<summary><?php echo esc_html( $groups[ $group ] ); ?></summary>
+			<?php if ( $table_layout ) : ?><table border="0" cellpadding="4" cellspacing="0"><tbody><?php endif; ?>
+			<?php foreach ( $fields as $key => $field ) :
 				$value = isset( $styles[ $key ] ) && is_string( $styles[ $key ] ) ? $styles[ $key ] : '';
 				$field_id = $id . '-' . $key;
 				?>
-				<p>
-					<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $field[0] ); ?></label><br />
+				<?php if ( $table_layout ) : ?><tr><td class="chat-label-column"><?php else : ?><p><?php endif; ?>
+					<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $field[0] ); ?></label>
+					<?php if ( $table_layout ) : ?></td><td class="chat-value-column"><?php else : ?><br /><?php endif; ?>
 					<?php if ( $field[1] === 'font' || $field[1] === 'shape' ) : ?>
-						<select id="<?php echo esc_attr( $field_id ); ?>" name="<?php echo esc_attr( $name . '[' . $key . ']' ); ?>">
+						<select data-psource-mobile-style-type="<?php echo esc_attr( $field[1] ); ?>" id="<?php echo esc_attr( $field_id ); ?>" name="<?php echo esc_attr( $name . '[' . $key . ']' ); ?>">
 							<option value=""><?php esc_html_e( 'Vorgabe übernehmen', 'psource-chat' ); ?></option>
 							<?php $choices = $field[1] === 'font' ? array_keys( $fonts ) : array( 'circle', 'square' ); ?>
 							<?php foreach ( $choices as $choice ) : ?>
@@ -134,11 +169,15 @@ class PSource_Chat_Mobile_Styles {
 							<?php endforeach; ?>
 						</select>
 					<?php else : ?>
-						<input type="text" id="<?php echo esc_attr( $field_id ); ?>" name="<?php echo esc_attr( $name . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" />
+						<input type="text" data-psource-mobile-style-type="<?php echo esc_attr( $field[1] ); ?>" <?php if ( $field[1] === 'color' ) : ?>class="pickcolor_input psource-chat-optional-color" <?php endif; ?>id="<?php echo esc_attr( $field_id ); ?>" name="<?php echo esc_attr( $name . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" />
 					<?php endif; ?>
-				</p>
+				<?php if ( $table_layout ) : ?></td><td class="chat-help-column"></td></tr><?php else : ?></p><?php endif; ?>
+			<?php endforeach; ?>
+			<?php if ( $table_layout ) : ?></tbody></table><?php endif; ?>
+			</details>
 			<?php endforeach; ?>
 		</details>
+		</fieldset>
 		<?php
 	}
 

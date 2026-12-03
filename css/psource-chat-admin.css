@@ -65,7 +65,7 @@
 #psource-chat-wrap fieldset table td.chat-value-column input[type="text"].psource-chat-input-with-select { width: 40%; }
 #psource-chat-wrap fieldset table td.chat-value-column select.psource-chat-input-with-select { width: 40%; }
 
-#psource-chat-wrap fieldset table td.chat-value-column span.wp-picker-input-wrap input.pickcolor_input[type="text"] { width: 45%; }
+#psource-chat-wrap fieldset table td.chat-value-column span.wp-picker-input-wrap input.psource-chat-color-picker-input[type="text"] { width: 45%; }
 #psource-chat-wrap fieldset table td.chat-value-column div.wp-picker-container div.wp-picker-holder { z-index: 1000; position: absolute; }
 #psource-chat-wrap fieldset table td.chat-value-column div.wp-picker-container span.wp-picker-input-wrap { width: 120px; }
 
@@ -575,4 +575,59 @@ div#psource-chat-messages-listing-panel div.psource-chat-box.psource-chat-box-si
     #psource-chat-friends-dashboard-widget .psource-chat-ab-label {
         font-size: 14px;
     }
+}
+.psource-chat-ui-style-category {
+    margin: 0.6em 0;
+    border: 1px solid #c3c4c7;
+    background: #fff;
+}
+
+.psource-chat-ui-style-category > summary {
+    padding: 0.6em 0.8em;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.psource-chat-ui-style-category > table {
+    margin: 0 0.8em 0.8em;
+}
+
+.psource-chat-ui-style-category > p {
+    margin: 0.8em;
+}
+
+.psource-chat-mobile-style-settings .psource-chat-ui-style-category > .psource-chat-ui-style-category {
+    margin: 0.6em 0.8em;
+}
+
+.psource-chat-mobile-style-hint {
+    float: right;
+    margin-left: 0.5em;
+    color: #50575e;
+    font-size: 0.9em;
+    font-weight: 400;
+}
+
+.psource-chat-mobile-style-settings details:not([open]) > summary .psource-chat-mobile-style-hint-close,
+.psource-chat-mobile-style-settings details[open] > summary .psource-chat-mobile-style-hint-open {
+    display: none;
+}
+
+#psource-chat-wrap .psource-chat-mobile-style-settings .psource-chat-ui-style-category > table {
+    width: calc(100% - 1.6em);
+}
+
+.psource-chat-color-opacity {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin: 0.35em 0;
+}
+
+.psource-chat-color-opacity input[type="range"] {
+    width: 110px;
+}
+
+.psource-chat-color-opacity output {
+    min-width: 3em;
 }

@@ -165,13 +165,6 @@ class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
 
 				$admin_panels->chat_settings_panel_buddypress();
 
-				// Use WordPress Color Picker instead of deprecated Farbtastic
-				?>
-				<link rel='stylesheet' id='wp-color-picker-css'
-				      href='<?php echo includes_url(); ?>/css/wp-color-picker.min.css'
-				      type='text/css' media='all'/>
-				<script type='text/javascript' src='<?php echo includes_url(); ?>/js/wp-color-picker.min.js'></script>
-				<?php
 				$psource_chat->tips->initialize();
 			}
 		}

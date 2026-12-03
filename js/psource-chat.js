@@ -1175,6 +1175,10 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                     // Remove the item from the DOM
                                     var chat_box = jQuery('div#psource-chat-box-' + chat_id);
                                     if (!jQuery.isEmptyObject(chat_box)) {
+                                        chat_box.find('details.psource-chat-participant-menu').each(function () {
+                                            var cleanup = jQuery(this).data('participantMenuCleanup');
+                                            if (cleanup) cleanup();
+                                        });
                                         jQuery(chat_box).remove();
                                     }
 
@@ -2036,7 +2040,14 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 if (typeof PSChatUpload !== 'undefined' && hasUploads) {
                     // Button deaktivieren während Upload/Send
                     var $sendButton = jQuery(this);
-                    $sendButton.prop('disabled', true).text('Wird gesendet...');
+                    var originalButtonContent = $sendButton.html();
+                    $sendButton.prop('disabled', true).attr('aria-busy', 'true');
+                    if (!$sendButton.closest('.psource-chat-input-inline').length) {
+                        $sendButton.text('Wird gesendet...');
+                    }
+                    function restoreSendButton() {
+                        $sendButton.prop('disabled', false).removeAttr('aria-busy').html(originalButtonContent);
+                    }
                     
                     PSChatUpload.processQueueOnSend($chatBox, function(uploadReferences) {
                         // Text ohne Dateinamen (nur echten Text behalten)
@@ -2056,8 +2067,8 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         }
                         
                         // Button wieder aktivieren
-                        $sendButton.prop('disabled', false).text($sendButton.data('original-text') || 'Senden');
-                    });
+                        restoreSendButton();
+                    }, restoreSendButton);
                 } else {
                     // Fallback: normales Verhalten ohne Upload-System
                     if (message_text != '') {
@@ -2983,15 +2994,58 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 var $summary = jQuery('<summary>', {'aria-hidden': 'true', tabindex: '-1'});
                 var optionsId = 'psource-chat-participant-options-' + chat_id + '-' + user_id;
                 var $options = jQuery('<div>', {id: optionsId, class: 'psource-chat-participant-options'});
+                var $box = jQuery('#psource-chat-box-' + chat_id);
+                var resizeObserver = null;
+                function positionMenu() {
+                    if (!$menu.prop('open')) return;
+                    var boxElement = $box[0];
+                    var boxRect = boxElement.getBoundingClientRect();
+                    var anchor = $user_link[0].getBoundingClientRect();
+                    var boxLeft = boxRect.left + boxElement.clientLeft;
+                    var boxTop = boxRect.top + boxElement.clientTop;
+                    var leftLimit = Math.max(0, -boxLeft);
+                    var topLimit = Math.max(0, -boxTop);
+                    var rightLimit = Math.min(boxElement.clientWidth, window.innerWidth - boxLeft);
+                    var bottomLimit = Math.min(boxElement.clientHeight, window.innerHeight - boxTop);
+                    var width = Math.max(0, rightLimit - leftLimit);
+                    var height = Math.max(0, bottomLimit - topLimit);
+                    $menu.css({maxWidth: width + 'px', maxHeight: height + 'px'});
+                    $options.css({maxWidth: width + 'px', maxHeight: height + 'px'});
+                    var menuRect = $menu[0].getBoundingClientRect();
+                    var left = anchor.left - boxLeft;
+                    var below = anchor.bottom - boxTop;
+                    var above = anchor.top - boxTop - menuRect.height;
+                    var top = below + menuRect.height <= bottomLimit ? below : (above >= topLimit ? above : below);
+                    $menu.css({
+                        left: Math.max(leftLimit, Math.min(left, rightLimit - menuRect.width)) + 'px',
+                        top: Math.max(topLimit, Math.min(top, bottomLimit - menuRect.height)) + 'px'
+                    });
+                }
+                function stopPositioning() {
+                    jQuery(window).off('resize', positionMenu);
+                    window.removeEventListener('scroll', positionMenu, true);
+                    document.removeEventListener('click', closeOnOutsideClick);
+                    if (resizeObserver) {
+                        resizeObserver.disconnect();
+                        resizeObserver = null;
+                    }
+                }
+                function closeOnOutsideClick(event) {
+                    if (!$menu[0].contains(event.target) && !$user_link[0].contains(event.target)) {
+                        $menu.prop('open', false);
+                    }
+                }
                 $user_link.attr('role', 'button').attr('aria-expanded', 'false').attr('aria-controls', optionsId)
                     .attr('aria-label', user.name + ': ' + menuText.title);
                 $menu.append($summary, $options).on('toggle', function () {
                     $user_link.attr('aria-expanded', this.open ? 'true' : 'false');
-                    if (!this.open) return;
+                    if (!this.open) {
+                        stopPositioning();
+                        return;
+                    }
                     jQuery('div.psource-chat-box details.psource-chat-participant-menu[open]').not(this).prop('open', false);
                     $options.empty();
-                    var box = jQuery('#psource-chat-box-' + chat_id);
-                    var row = box.find('.psource-chat-module-messages-list .psource-chat-row').filter(function () {
+                    var row = $box.find('.psource-chat-module-messages-list .psource-chat-row').filter(function () {
                         return jQuery(this).hasClass('psource-chat-row-auth_hash-' + user_id) && jQuery(this).attr('data-user-type') === user.user_type;
                     }).last();
                     function addAction(label, callback, current) {
@@ -3009,21 +3063,25 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         addAction(label, function () { element.trigger('click'); });
                     }
                     if (showOwnStatus) {
-                        jQuery('<span>', {class: 'psource-chat-participant-status-label', text: menuText.status}).appendTo($options);
+                        var $status = jQuery('<div>', {class: 'psource-chat-participant-status'});
+                        var $indicator = jQuery('<span>', {class: 'psource-chat-ab-icon psource-chat-ab-icon-' + psource_chat.settings.auth.chat_status, 'aria-hidden': 'true'});
+                        var $select = jQuery('<select>', {class: 'psource-chat-status-widget psource-chat-participant-status-select', 'aria-label': menuText.status});
                         Object.keys(menuText.statuses || {}).forEach(function (status) {
-                            addAction(menuText.statuses[status], function () {
-                                if (psource_chat.settings.auth.chat_status !== status) {
-                                    psource_chat.chat_process_user_status_change(status);
-                                }
-                            }, psource_chat.settings.auth.chat_status === status);
+                            jQuery('<option>', {value: status, text: menuText.statuses[status]}).appendTo($select);
                         });
+                        $select.val(psource_chat.settings.auth.chat_status).on('change', function () {
+                            if (psource_chat.settings.auth.chat_status !== jQuery(this).val()) {
+                                psource_chat.chat_process_user_status_change(jQuery(this).val());
+                            }
+                        });
+                        $status.append($indicator, $select).appendTo($options);
                     }
                     if (showOtherActions && enabled.indexOf('invite') !== -1 && auth.type === 'wordpress' && chat_session.session_type !== 'private') {
                         addAction(menuText.invite, function () { psource_chat.chat_process_private_invite(user_id); });
                     }
                     if (showOtherActions && enabled.indexOf('friend') !== -1) addExisting(row.find('.psource-chat-friendship-action:visible button').first());
                     if (showOtherActions && enabled.indexOf('report') !== -1) addExisting(row.find('.psource-chat-report-footer:visible .psource-chat-report-action').first());
-                    if (showOtherActions && enabled.indexOf('hide') !== -1 && box.hasClass('psource-chat-box-moderator')) addExisting(row.find('.psource-chat-admin-actions-item-delete a').first());
+                    if (showOtherActions && enabled.indexOf('hide') !== -1 && $box.hasClass('psource-chat-box-moderator')) addExisting(row.find('.psource-chat-admin-actions-item-delete a').first());
                     if (showOtherActions && enabled.indexOf('mute') !== -1) addExisting(row.find('.psource-chat-sanction-footer:visible > .psource-chat-sanction-action').first());
                     if (showOtherActions && enabled.indexOf('ban') !== -1) {
                         row.find('.psource-chat-sanction-footer:visible .psource-chat-ban-options button').each(function () {
@@ -3031,18 +3089,19 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                         });
                     }
                     if (!$options.children().length) $options.text(menuText.empty);
-                    addAction(menuText.mention, mentionUser);
-                    var rect = $user_link[0].getBoundingClientRect();
-                    var width = Math.min(224, window.innerWidth - 16);
-                    var above = window.innerHeight - rect.bottom < 180 && rect.top > window.innerHeight - rect.bottom;
-                    $options.css({
-                        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + 'px',
-                        width: width + 'px', top: above ? 'auto' : rect.bottom + 'px',
-                        bottom: above ? (window.innerHeight - rect.top) + 'px' : 'auto',
-                        maxHeight: Math.max(0, Math.min(288, above ? rect.top - 8 : window.innerHeight - rect.bottom - 8)) + 'px'
-                    });
+                    addAction('@: ' + menuText.mention, mentionUser);
+                    positionMenu();
+                    jQuery(window).on('resize', positionMenu);
+                    window.addEventListener('scroll', positionMenu, true);
+                    document.addEventListener('click', closeOnOutsideClick);
+                    if (window.ResizeObserver) {
+                        resizeObserver = new window.ResizeObserver(positionMenu);
+                        resizeObserver.observe($box[0]);
+                    }
                 });
-                $user_item.append($menu);
+                $menu.data('participantMenuCleanup', stopPositioning);
+                $box.append($menu);
+                $user_item.data('participantMenu', $menu).data('participantMenuCleanup', stopPositioning);
                 psource_chat.chat_session_bind_participant_menu($user_link, $menu);
             } else {
                 $user_link.on('click', function (event) {
@@ -3134,7 +3193,12 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
 
         if (chat_session['users_list_position'] == "none") return;
 
-        jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type + ' li#psource-chat-user-' + user_id).remove();
+        var $item = jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-users-list ul.psource-chat-' + user_type + ' li#psource-chat-user-' + user_id);
+        var cleanup = $item.data('participantMenuCleanup');
+        if (cleanup) cleanup();
+        var menu = $item.data('participantMenu');
+        if (menu) menu.remove();
+        $item.remove();
     },
     chat_session_private_update_title: function (chat_session) {
 
@@ -3637,6 +3701,9 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     }
 
                     psource_chat.update_profile_status_widgets(user_new_status);
+                    jQuery('.psource-chat-participant-status .psource-chat-ab-icon')
+                        .removeClass('psource-chat-ab-icon-' + psource_chat.settings.auth.chat_status)
+                        .addClass('psource-chat-ab-icon-' + user_new_status);
 
                     // Update our internal settings...and update the cookie
                     psource_chat.settings['auth']['chat_status'] = user_new_status;
@@ -4777,18 +4844,6 @@ jQuery(document).ready(function () {
     
     // Emoji picker functionality with overlay support
     function initEmojiPicker() {
-        function ensurePickerInBody(picker) {
-            if (!picker || !picker.length) {
-                return picker;
-            }
-
-            if (!picker.parent().is('body')) {
-                picker.appendTo('body');
-            }
-
-            return picker;
-        }
-
         // Toggle emoji picker as global overlay
         jQuery(document).off('click.emoji', '.psource-chat-emoticons-menu').on('click.emoji', '.psource-chat-emoticons-menu', function(e) {
             e.preventDefault();
@@ -4820,7 +4875,7 @@ jQuery(document).ready(function () {
                 picker = jQuery('.psource-chat-emoji-picker').first();
             }
 
-            picker = ensurePickerInBody(picker);
+            if (picker.length) psourceChatPrepareEmojiPicker(picker[0], chatBox[0]);
             
             // Close all other emoji pickers
             jQuery('.psource-chat-emoji-picker').not(picker).removeClass('active');
@@ -5046,9 +5101,7 @@ jQuery(document).ready(function () {
             }
 
             if (!wasActive) {
-                if (picker.parentElement !== document.body) {
-                    document.body.appendChild(picker);
-                }
+                psourceChatPrepareEmojiPicker(picker, trigger.closest('.psource-chat-box'));
                 picker.classList.add('active');
                 picker.style.display = 'block';
                 psourceChatPositionEmojiPicker(picker, trigger);
@@ -5059,6 +5112,22 @@ jQuery(document).ready(function () {
             }
         }, true);
     })();
+function psourceChatPrepareEmojiPicker(picker, chatBox) {
+    var chatStyle = chatBox ? window.getComputedStyle(chatBox) : null;
+    if (picker.parentElement !== document.body) document.body.appendChild(picker);
+    [
+        'background', 'border', 'radius', 'categories-background',
+        'active-background', 'search-background', 'search-color'
+    ].forEach(function (name) {
+        var property = '--psource-chat-emoji-' + name;
+        var value = chatStyle ? chatStyle.getPropertyValue(property).trim() : '';
+        if (value) picker.style.setProperty(property, value);
+        else picker.style.removeProperty(property);
+        if (name === 'search-background' || name === 'search-color') {
+            picker.classList.toggle('psource-chat-emoji-has-' + name, !!value);
+        }
+    });
+}
 function psourceChatPositionEmojiPicker(picker, trigger) {
     if (!picker || !trigger) {
         return;

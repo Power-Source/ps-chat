@@ -800,9 +800,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'site'                         => 'bottom_corner',
 			);
 
+			$ui_fields = PSource_Chat_UI_Styles::fields();
 			foreach ( $old_config as $old_config_key => $old_config_val ) {
 				// Remove emoty values to force new defaults.
-				if ( ( empty( $old_config_val ) ) && ( $old_config_key != 'id' ) ) {
+				if ( empty( $old_config_val ) && $old_config_key != 'id' && ! ( isset( $ui_fields[ $old_config_key ] ) && $old_config_val === '0' ) ) {
 					continue;
 				}
 
@@ -1141,6 +1142,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'file_uploads_allowed_types'	 => defined( 'PSOURCE_CHAT_GLOBAL_FILE_UPLOADS_ALLOWED_TYPES' ) ? PSOURCE_CHAT_GLOBAL_FILE_UPLOADS_ALLOWED_TYPES : 'jpg,jpeg,png,gif,webp,mp4,webm,pdf,doc,docx,txt,zip',
 
 			);
+			foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+				$this->_chat_options_defaults['global'][ $key ] = '';
+			}
 
 			$blocked_words = array();
 			if ( is_file( dirname( __FILE__ ) . '/../lib/bad_words_list.php' ) ) {
@@ -1496,7 +1500,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			//Admin Styles
 			wp_register_style( 'psource-chat-wpadminbar-style', $this->get_plugin_url( '/css/psource-chat-wpadminbar.css' ), array(), $this->chat_current_version );
-			wp_register_style( 'psource-chat-admin-css', $this->get_plugin_url( '/css/psource-chat-admin.css' ), array(), $this->chat_current_version );
+			wp_register_style( 'psource-chat-admin-css', $this->get_plugin_url( '/css/psource-chat-admin.css' ), array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-admin.css' ) );
 
 			if ( ! version_compare( $wp_version, '3.7.1', '>' ) ) {
 				wp_register_style( 'psource-chat-wpadminbar-style-pre-38', $this->get_plugin_url( '/css/psource-chat-wpadminbar-pre-38.css' ), array(), $this->chat_current_version );
@@ -1506,14 +1510,16 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			//Register all the Scripts
 			wp_register_script( 'psource-chat-admin-js', $this->get_plugin_url( '/js/psource-chat-admin.js' ), array( 'jquery' ), $this->chat_current_version );
 			wp_register_script( 'jquery-cookie', $this->get_plugin_url( '/js/jquery-cookie.js' ), array( 'jquery' ), $this->chat_current_version, true );
-			wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), $this->chat_current_version, true );
+			$color_picker_version = filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' );
+			wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), $color_picker_version, true );
+			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
 			$chat_js_version = @filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat.js' );
 			if ( false === $chat_js_version ) {
 				$chat_js_version = $this->chat_current_version;
 			}
 			wp_register_script( 'psource-chat-resizable', $this->get_plugin_url( '/js/psource-chat-resizable.js' ), array( 'jquery' ), $chat_js_version, true );
 			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery', 'psource-chat-resizable' ), $chat_js_version, true );
-			wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery', 'psource-chat-js' ), $this->chat_current_version, true );
+			wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery', 'psource-chat-js' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-upload.js' ), true );
 
 			//Profile Page
 			if ( $screen->id == "profile" ) {
@@ -1533,6 +1539,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				if ( ! version_compare( $wp_version, '3.7.1', '>' ) ) {
 					$this->_registered_styles['psource-chat-wpadminbar-style-pre-38'] = 'psource-chat-wpadminbar-style-pre-38';
 				}
+			}
+
+			if ( $pagenow === 'widgets.php' ) {
+				wp_enqueue_style( 'wp-color-picker' );
+				wp_enqueue_style( 'psource-chat-admin-css' );
+				wp_enqueue_script( 'psource-chat-admin-farbtastic-js' );
 			}
 
 			// if we are showing one of our own settings panels then we don't need to be here since the
@@ -1586,6 +1598,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			// Check of we are on the BuddyPress Groups admin screen within the dashboard
 			if ( ( isset( $_GET['page'] ) ) && ( $_GET['page'] == "bp-groups" ) ) {
 
+				wp_enqueue_style( 'wp-color-picker' );
 				wp_enqueue_script( 'json2' );
 				$this->_registered_scripts['json2'] = 'json2';
 
@@ -1679,15 +1692,26 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			wp_register_script( 'psource-chat-resizable', $this->get_plugin_url( '/js/psource-chat-resizable.js' ), array( 'jquery' ), $chat_js_version, true );
 			wp_register_script( 'psource-chat-js', $this->get_plugin_url( '/js/psource-chat.js' ), array( 'jquery', 'psource-chat-resizable' ), $chat_js_version, true );
 			wp_register_script( 'psource-chat-media-js', $this->get_plugin_url( '/js/psource-chat-media.js' ), array( 'jquery' ), $this->chat_current_version, true );
-		wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery' ), $this->chat_current_version, true );
+		wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-upload.js' ), true );
 		wp_register_script( 'psource-chat-admin-js', $this->get_plugin_url( '/js/psource-chat-admin.js' ), array( 'jquery' ), $this->chat_current_version, true );
-		wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), $this->chat_current_version, true );			//$_SCRIPTS_LOADED = false;
+		wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' ), true );			//$_SCRIPTS_LOADED = false;
+		wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
 			$_BLOCK_URL = false;
 
 			// Why yes we are loading the scripts and styles for admin and non-admin pages. Because we are allowing chat to run under both!
 
 			if ( ( function_exists( 'bp_is_group_admin_screen' ) ) && ( bp_is_group_admin_screen( $this->get_option( 'bp_menu_slug', 'global' ) ) ) ) {
 
+				if ( ! wp_script_is( 'iris', 'registered' ) ) {
+					wp_register_script( 'iris', admin_url( 'js/iris.min.js' ), array( 'jquery-ui-widget', 'jquery-ui-draggable', 'jquery-ui-slider' ), false, true );
+					wp_localize_script( 'iris', 'IRIS', array( 'blank' => includes_url( 'images/blank.gif' ) ) );
+				}
+				if ( ! wp_script_is( 'wp-color-picker', 'registered' ) ) {
+					wp_register_script( 'wp-color-picker', admin_url( 'js/color-picker.min.js' ), array( 'iris', 'wp-i18n' ), false, true );
+					wp_set_script_translations( 'wp-color-picker' );
+				}
+				wp_enqueue_style( 'wp-color-picker' );
+				wp_enqueue_style( 'psource-chat-admin-css', $this->get_plugin_url( '/css/psource-chat-admin.css' ), array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-admin.css' ) );
 				//$_SCRIPTS_LOADED = true;
 
 				//wp_enqueue_style( 'farbtastic' );
@@ -3058,7 +3082,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			// Enqueue the Chat specific things
 			wp_register_style( 'psource-chat-admin-css', $this->get_plugin_url( '/css/psource-chat-admin.css' ),
-				array(), $this->chat_current_version );
+				array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-admin.css' ) );
 			$this->_registered_styles['psource-chat-admin-css'] = 'psource-chat-admin-css';
 
 			//echo plugins_url('/js/jquery-cookie.js', dirname(__FILE__));
@@ -3069,13 +3093,17 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$this->_registered_scripts['psource-chat-admin-js'] = 'psource-chat-admin-js';
 
 			wp_enqueue_script( 'psource-chat-admin-tinymce-js', $this->get_plugin_url( '/js/psource-chat-admin-tinymce.js' ),
-				array( 'jquery', 'wp-color-picker' ), $this->chat_current_version );
+				array( 'jquery', 'wp-color-picker' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-tinymce.js' ) );
+			wp_localize_script( 'psource-chat-admin-tinymce-js', 'psourceChatTinyMCE', array(
+				'invalidMobileStyle' => __( 'Bitte überprüfe den ungültigen Mobile-Style-Wert.', 'psource-chat' ),
+			) );
 			$this->_registered_scripts['psource-chat-admin-tinymce-js'] = 'psource-chat-admin-tinymce-js';
 
 			wp_enqueue_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array(
 				'jquery',
 				'wp-color-picker'
-			), $this->chat_current_version, true );
+			), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' ), true );
+			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
 			$this->_registered_scripts['psource-chat-admin-farbtastic-js'] = 'psource-chat-admin-farbtastic-js';
 
 			// Add our tool tips.
@@ -3585,6 +3613,32 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				}
 			}
 
+			foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+				if ( isset( $atts[ $key ] ) && $atts[ $key ] === '' ) {
+					unset( $atts[ $key ] );
+				}
+			}
+
+			$page_mobile_styles = array();
+			$is_page_shortcode = ! isset( $atts['session_type'] ) || $atts['session_type'] === 'page';
+			if ( $is_page_shortcode ) {
+				foreach ( $atts as $key => $value ) {
+					if ( is_string( $key ) && strpos( $key, 'mobile_style_' ) === 0 ) {
+						$page_mobile_styles[ substr( $key, strlen( 'mobile_style_' ) ) ] = $value;
+						unset( $atts[ $key ] );
+					}
+				}
+				if ( ! PSource_Chat_Mobile_Styles::valid( $page_mobile_styles, $this->_chat_options_defaults['fonts_list'] ) ) {
+					return '<p role="alert">' . esc_html__( 'Ungültige Mobile-Styles im Chat-Shortcode.', 'psource-chat' ) . '</p>';
+				}
+				if ( isset( $atts['mobile_styles'] ) && ! is_array( $atts['mobile_styles'] ) ) {
+					if ( $atts['mobile_styles'] !== '' ) {
+						error_log( 'PS Chat: ignoring unsupported legacy mobile_styles shortcode attribute.' );
+					}
+					unset( $atts['mobile_styles'] );
+				}
+			}
+
 			if ( ( isset( $atts['session_type'] ) ) && ( $atts['session_type'] == 'site' ) ) {
 				$atts                         = $this->convert_config( 'site', $atts );
 				$chat_session                 = wp_parse_args( $atts, $this->_chat_options['site'] );
@@ -3634,11 +3688,6 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			} else if ( ( isset( $atts['session_type'] ) ) && ( $atts['session_type'] == 'widget' ) ) {
 				//$atts = $this->convert_config('widget', $atts);
-				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
-					if ( isset( $atts[ $key ] ) && $atts[ $key ] === '' ) {
-						unset( $atts[ $key ] );
-					}
-				}
 				$chat_session                 = wp_parse_args( $atts, $this->_chat_options['widget'] );
 				$chat_session['session_type'] = 'widget';
 				if ( isset( $atts['mobile_styles'] ) && is_array( $atts['mobile_styles'] ) ) {
@@ -3648,11 +3697,6 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					} ) );
 				}
 			} else if ( ( isset( $atts['session_type'] ) ) && ( $atts['session_type'] == 'bp-group' ) ) {
-				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
-					if ( isset( $atts[ $key ] ) && $atts[ $key ] === '' ) {
-						unset( $atts[ $key ] );
-					}
-				}
 				$chat_session                 = wp_parse_args( $atts, $this->_chat_options['page'] );
 				$chat_session['session_type'] = 'bp-group';
 			} else {
@@ -3661,6 +3705,15 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$chat_session['session_type'] = 'page';
 			}
 
+			if ( $is_page_shortcode && $page_mobile_styles ) {
+				$page_mobile_defaults = isset( $this->_chat_options['page']['mobile_styles'] ) && is_array( $this->_chat_options['page']['mobile_styles'] ) ? $this->_chat_options['page']['mobile_styles'] : array();
+				$instance_mobile_styles = isset( $atts['mobile_styles'] ) && is_array( $atts['mobile_styles'] ) ? $atts['mobile_styles'] : array();
+				$chat_session['mobile_styles'] = array_merge( $page_mobile_defaults, $instance_mobile_styles, array_filter( $page_mobile_styles, function ( $value ) {
+					return trim( $value ) !== '';
+				} ) );
+			}
+
+			$chat_session = PSource_Chat_UI_Styles::inherit( $chat_session, isset( $this->_chat_options['global'] ) ? $this->_chat_options['global'] : array() );
 			$chat_session['id'] = $atts['id'];
 			if ( $chat_session['session_type'] == 'private' ) {
 				$chat_session['blog_id'] = 0;
@@ -4774,6 +4827,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		}
 
 		$use_right_layout = ( isset( $chat_session['box_send_button_position'] ) && $chat_session['box_send_button_position'] === 'right' );
+		$use_inline_layout = ( isset( $chat_session['box_send_button_position'] ) && $chat_session['box_send_button_position'] === 'inline' );
 		$input_mode = isset( $chat_session['buttonbar'] ) ? $chat_session['buttonbar'] : 'plain';
 		$markup_toolbar_enabled = ( $input_mode === 'markup' || $input_mode === 'enabled' );
 		$show_send_button = ( ( $chat_session['box_send_button_enable'] == "enabled" )
@@ -4783,12 +4837,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		$counter_id = 'psource-chat-char-count-' . $chat_session['id'];
 
 		$content .= '<form class="psource-chat-input-form" action="#" method="post" novalidate role="group" aria-label="' . esc_attr__( 'Nachricht senden', 'psource-chat' ) . '">';
-		$content .= '<div class="psource-chat-input-wrapper">';
+		$content .= '<div class="psource-chat-input-wrapper' . ( $show_send_button && $use_inline_layout ? ' psource-chat-input-inline' : '' ) . '">';
 		$content .= '<textarea id="' . $textarea_id . '" class="psource-chat-send" ' . $textarea_max_length . ' rows="2" placeholder="' . esc_attr__( 'Nachricht...', 'psource-chat' ) . '" aria-label="' . esc_attr__( 'Nachricht', 'psource-chat' ) . '" aria-describedby="' . esc_attr( $counter_id ) . '"></textarea>';
 
-		if ( $show_send_button && $use_right_layout ) {
+		if ( $show_send_button && ( $use_right_layout || $use_inline_layout ) ) {
 			$btn_id = 'psource-chat-send-button-' . $chat_session['id'];
-			$btn_title = esc_attr( $chat_session['box_send_button_label'] );
+			$btn_title = esc_attr( trim( $chat_session['box_send_button_label'] ) !== '' ? $chat_session['box_send_button_label'] : __( 'Senden', 'psource-chat' ) );
 			$content .= '<button id="' . $btn_id . '" class="psource-chat-send-button" type="button" title="' . $btn_title . '" aria-label="' . $btn_title . '">'
 				. '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
 				. '<path d="M2 21l21-9-21-9v7l15 2-15 2v7z"></path>'
@@ -4797,7 +4851,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		}
 		$content .= '</div>';
 
-		if ( $show_send_button && ! $use_right_layout ) {
+		if ( $show_send_button && ! $use_right_layout && ! $use_inline_layout ) {
 			$btn_id = 'psource-chat-send-button-' . $chat_session['id'];
 			$content .= '<button id="' . $btn_id . '" class="psource-chat-send-button" type="button" aria-label="' . esc_attr( $chat_session['box_send_button_label'] ) . '">' . esc_html( $chat_session['box_send_button_label'] ) . '</button>';
 		}
@@ -9035,6 +9089,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					if ( ! $saved && get_option( $transient_key ) === $chat_meta ) $saved = true;
 				} else {
 					$saved = set_transient( $transient_key, $chat_meta, 60 * 60 * 24 );
+					if ( ! $saved && get_transient( $transient_key ) === $chat_meta ) $saved = true;
 				}
 				if ( ! $saved ) error_log( 'PS Chat: chat metadata could not be saved.' );
 				return (bool) $saved;

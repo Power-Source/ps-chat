@@ -5,7 +5,12 @@ function is_multisite() { return true; }
 function get_site_option( $key, $default = false ) { return isset( $GLOBALS['network'][$key] ) ? $GLOBALS['network'][$key] : $default; }
 function update_site_option( $key, $value ) { $GLOBALS['network'][$key] = $value; return true; }
 function get_transient( $key ) { return isset( $GLOBALS['sites'][$GLOBALS['blog']][$key] ) ? $GLOBALS['sites'][$GLOBALS['blog']][$key] : false; }
-function set_transient( $key, $value, $ttl ) { $GLOBALS['sites'][$GLOBALS['blog']][$key] = $value; return true; }
+function set_transient( $key, $value, $ttl ) {
+	if ( ! empty( $GLOBALS['fail_transient'] ) ) return false;
+	if ( get_transient( $key ) === $value ) return false;
+	$GLOBALS['sites'][$GLOBALS['blog']][$key] = $value;
+	return true;
+}
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
 class Deleted_Rows_Test_Chat extends PSOURCE_Chat {
 	public function __construct() {}
@@ -24,6 +29,14 @@ if ( $chat->chat_session_get_meta( $shared, 'deleted_rows' ) !== array( '100-7' 
 }
 $local = array( 'id' => 'local', 'session_type' => 'site', 'blog_id' => 2 );
 $chat->chat_session_set_meta( $local, 'deleted_rows', array( '100-9' ) );
+if ( ! $chat->chat_session_set_meta( $local, 'deleted_rows', array( '100-9' ) ) ) {
+	throw new RuntimeException( 'An unchanged stored transient must be considered saved.' );
+}
+$GLOBALS['fail_transient'] = true;
+if ( $chat->chat_session_set_meta( $local, 'deleted_rows', array( '100-10' ) ) ) {
+	throw new RuntimeException( 'A failed transient write must not be reported as successful.' );
+}
+$GLOBALS['fail_transient'] = false;
 $GLOBALS['blog'] = 1;
 if ( $chat->chat_session_get_meta( $local, 'deleted_rows' ) !== array() ) {
 	throw new RuntimeException( 'Local chat moderation must remain website-specific.' );

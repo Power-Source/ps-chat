@@ -601,7 +601,7 @@ function psource_chat_form_section_information( $form_section = 'page' ) {
 <?php
 }
 
-function psource_chat_form_section_container( $form_section = 'page' ) {
+function psource_chat_form_section_container( $form_section = 'page', $shortcode_instance = false ) {
 	global $psource_chat;
 	?>
 	<fieldset>
@@ -805,18 +805,26 @@ function psource_chat_form_section_container( $form_section = 'page' ) {
 		$ui_values[ $key ] = $psource_chat->get_option( $key, $form_section );
 	}
 	PSource_Chat_UI_Styles::render_fields( $ui_values, $psource_chat->_chat_options_defaults['fonts_list'] );
+	if ( $shortcode_instance ) {
+		$mobile_title = __( 'Mobile Darstellung dieses Chats', 'psource-chat' );
+	} elseif ( $form_section === 'site' ) {
+		$mobile_title = __( 'Mobile Darstellung des Website-Chats', 'psource-chat' );
+	} else {
+		$mobile_title = __( 'Mobile Darstellung dieses Chatbereichs', 'psource-chat' );
+	}
 	PSource_Chat_Mobile_Styles::render_fields(
 		'chat[mobile_styles]', 'chat-mobile-styles',
-		$psource_chat->get_option( 'mobile_styles', $form_section ),
+		$shortcode_instance ? array() : $psource_chat->get_option( 'mobile_styles', $form_section ),
 		$psource_chat->_chat_options_defaults['fonts_list'],
-		__( 'Mobile Styles', 'psource-chat' )
+		$mobile_title,
+		$shortcode_instance ? __( 'Individuelle Mobile-Styles für diesen Chat. Leere Felder übernehmen die mobilen Vorgaben der Chatart; Größen mit Einheit angeben, z. B. 30px oder 90%.', 'psource-chat' ) : ''
 	);
 	if ( $form_section === 'site' ) {
 		PSource_Chat_Mobile_Styles::render_fields(
 			'chat[private_mobile_styles]', 'chat-private-mobile-styles',
 			$psource_chat->get_option( 'private_mobile_styles', 'site' ),
 			$psource_chat->_chat_options_defaults['fonts_list'],
-			__( 'Mobile Styles für private Chats', 'psource-chat' )
+			__( 'Mobile Darstellung privater Chats', 'psource-chat' )
 		);
 	}
 }
@@ -1333,6 +1341,8 @@ function psource_chat_form_section_messages_send_button( $form_section = 'page' 
 							_e( "Keine - Vom Theme erben", 'psource-chat' ); ?></option>
 						<option value="right" <?php selected( $psource_chat->get_option( 'box_send_button_position', $form_section ), 'right' ) ?>><?php
 							_e( "Rechts - Die Schaltfläche befindet sich rechts neben der Nachrichteneingabe.", 'psource-chat' ); ?></option>
+						<option value="inline" <?php selected( $psource_chat->get_option( 'box_send_button_position', $form_section ), 'inline' ) ?>><?php
+							_e( "Inline - Das Senden-Icon befindet sich innerhalb der Nachrichteneingabe.", 'psource-chat' ); ?></option>
 						<option value="below" <?php selected( $psource_chat->get_option( 'box_send_button_position', $form_section ), 'below' ) ?>><?php
 							_e( "Unten - Die Schaltfläche befindet sich unterhalb der Nachrichteneingabe", 'psource-chat' ); ?></option>
 					</select>

@@ -27,4 +27,29 @@ style = fixture({ left: 5, top: 150, bottom: 170 }, 300);
 assert.strictEqual(style.width, '164px', 'Picker fits narrow viewports.');
 assert.strictEqual(style.maxHeight, '142px', 'Picker is limited by the available height.');
 assert.strictEqual(style.minWidth, '0', 'Mobile CSS must not force a wider picker.');
+
+const styleStart = source.indexOf('function psourceChatPrepareEmojiPicker(picker, chatBox)');
+const styleEnd = source.indexOf('function psourceChatPositionEmojiPicker(', styleStart);
+assert(styleStart >= 0 && styleEnd > styleStart);
+const customProperties = {};
+const customClasses = new Set();
+const body = {};
+const styleContext = { document: { body }, window: { getComputedStyle(box) { return { getPropertyValue(name) { return box[name] || ''; } }; } } };
+const preparePicker = vm.runInNewContext('(' + source.slice(styleStart, styleEnd) + ')', styleContext);
+const overlay = {
+    parentElement: body,
+    classList: { toggle(name, enabled) { if (enabled) customClasses.add(name); else customClasses.delete(name); } },
+    style: {
+        setProperty(name, value) { customProperties[name] = value; },
+        removeProperty(name) { delete customProperties[name]; }
+    }
+};
+preparePicker(overlay, { '--psource-chat-emoji-background': '#123456', '--psource-chat-emoji-radius': '0', '--psource-chat-emoji-search-color': '#fedcba' });
+assert.strictEqual(customProperties['--psource-chat-emoji-background'], '#123456', 'The detached overlay must receive the originating chat style.');
+assert.strictEqual(customProperties['--psource-chat-emoji-radius'], '0', 'An explicit zero radius must be retained.');
+assert(customClasses.has('psource-chat-emoji-has-search-color'), 'An explicit search color must enable its override.');
+preparePicker(overlay, { '--psource-chat-emoji-border': '#abcdef' });
+assert.strictEqual(customProperties['--psource-chat-emoji-border'], '#abcdef', 'Another chat must receive its own overlay style.');
+assert(!('--psource-chat-emoji-background' in customProperties), 'Styles from the previous chat must not leak into the overlay.');
+assert(!customClasses.has('psource-chat-emoji-has-search-color'), 'An unset search color must preserve the theme default.');
 console.log('Emoji position checks passed.');

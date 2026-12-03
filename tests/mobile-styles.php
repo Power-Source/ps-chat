@@ -33,7 +33,7 @@ $psource_chat = new class extends PSOURCE_Chat {
 		$this->_chat_options_defaults['fonts_list'] = array( 'Arial' => 'Arial, sans-serif' );
 	}
 };
-$styles = array( 'box_width' => '250px', 'box_header_height' => '28px', 'box_border_color' => '#123456' );
+$styles = array( 'box_width' => '250px', 'box_header_height' => '28px', 'box_border_color' => '#12345680' );
 $widget = ( new ReflectionClass( 'PSOURCEChatWidget' ) )->newInstanceWithoutConstructor();
 $widget_push = $widget->update( array( 'push_instance' => 'disabled' ), array() );
 check_mobile( $widget_push['push_instance'] === 'disabled', 'Widget-specific push settings must be stored.' );
