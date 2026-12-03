@@ -3706,6 +3706,12 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
 
             //console.log('click event settings gear [%o]', event);
             var settingsMenu = jQuery(this).next();
+            var chatElement = jQuery(this).closest('.psource-chat-box')[0];
+            if (chatElement && chatElement.parentElement) {
+                var themeStyle = window.getComputedStyle(chatElement.parentElement);
+                chatElement.style.setProperty('--psource-chat-theme-font', themeStyle.fontFamily);
+                chatElement.style.setProperty('--psource-chat-theme-size', themeStyle.fontSize);
+            }
             
             // Alle anderen offenen Menüs schließen
             jQuery('.psource-chat-actions-settings-menu').not(settingsMenu).slideUp(200);
@@ -3728,7 +3734,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         // Verhindere dass Klicks innerhalb des Menüs es schließen (außer bei spezifischen Aktionen)
         jQuery('div#psource-chat-box-' + chat_id + ' .psource-chat-actions-settings-menu').on('click', function(event) {
             // Nur bei bestimmten Aktionen nicht stoppen
-            if (!jQuery(event.target).closest('.psource-chat-action-sound, .psource-chat-action-logout, .psource-chat-action-login, .psource-chat-action-exit, .psource-chat-action-session-open, .psource-chat-action-session-closed, .psource-chat-action-session-clear, .psource-chat-action-session-archive').length) {
+            if (!jQuery(event.target).closest('.psource-chat-action-sound, .psource-chat-action-logout, .psource-chat-action-login, .psource-chat-action-exit, .psource-chat-action-session-open, .psource-chat-action-session-closed, .psource-chat-action-session-clear, .psource-chat-action-session-archive, .manage-auto-scroll a').length) {
                 event.stopPropagation();
             }
         });
@@ -4731,11 +4737,11 @@ jQuery(document).ready(function () {
         //Already Enabled, Disable it
         if ($auto_scroll == 'on') {
             $manage_scroll.attr('data-auto_scroll', 'off');
-            jQuery(this).html(psource_chat_localized.auto_scroll.enable);
+            jQuery(this).contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(document.createTextNode(psource_chat_localized.auto_scroll.enable));
         } else {
             //Enable it
             $manage_scroll.attr('data-auto_scroll', 'on');
-            jQuery(this).html(psource_chat_localized.auto_scroll.disable);
+            jQuery(this).contents().filter(function() { return this.nodeType === 3; }).first().replaceWith(document.createTextNode(psource_chat_localized.auto_scroll.disable));
         }
     });
 
@@ -4755,90 +4761,6 @@ jQuery(document).ready(function () {
             }
 
             return picker;
-        }
-
-        function positionPickerInChatBox(picker, chatBox) {
-            if (!picker || !picker.length || !chatBox || !chatBox.length || jQuery('body').hasClass('psource-chat-pop-out')) {
-                return false;
-            }
-
-            var boxRect = chatBox[0].getBoundingClientRect();
-            var boxWidth = Math.max(240, Math.round(boxRect.width));
-            var boxHeight = Math.max(220, Math.round(boxRect.height));
-
-            // Legacy-like placement: picker is an overlay within the chat box bounds.
-            picker.css({
-                'position': 'fixed',
-                'left': Math.round(boxRect.left) + 'px',
-                'right': 'auto',
-                'top': Math.round(boxRect.top) + 'px',
-                'bottom': 'auto',
-                'width': boxWidth + 'px',
-                'max-height': boxHeight + 'px',
-                'height': boxHeight + 'px',
-                'z-index': '10000',
-                'display': 'block'
-            });
-
-            return true;
-        }
-
-        function positionPickerToTrigger(picker, trigger) {
-            if (!picker || !picker.length || !trigger || !trigger.length) {
-                return;
-            }
-
-            var rect = trigger[0].getBoundingClientRect();
-            var viewportWidth = window.innerWidth || document.documentElement.clientWidth || 1024;
-            var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 768;
-
-            var pickerWidth = Math.min(320, Math.max(220, viewportWidth - 24));
-            var maxPickerHeight = Math.min(360, Math.max(180, viewportHeight - 24));
-
-            picker.css({
-                'position': 'fixed',
-                'top': '0',
-                'bottom': 'auto',
-                'left': '0',
-                'right': 'auto',
-                'width': pickerWidth + 'px',
-                'max-height': maxPickerHeight + 'px',
-                'height': 'auto',
-                'margin': '0',
-                'transform': 'none'
-            });
-            var desiredHeight = picker[0].getBoundingClientRect().height;
-
-            var left = rect.left;
-            if (left + pickerWidth > viewportWidth - 8) {
-                left = viewportWidth - pickerWidth - 8;
-            }
-            if (left < 8) {
-                left = 8;
-            }
-
-            // Prefer opening below trigger; if there is no room, open above.
-            var top = rect.bottom + 8;
-            if (top + desiredHeight > viewportHeight - 8) {
-                top = rect.top - desiredHeight - 8;
-            }
-            if (top < 8) {
-                top = 8;
-            }
-
-            picker.css({
-                'position': 'fixed',
-                'left': left + 'px',
-                'right': 'auto',
-                'top': top + 'px',
-                'bottom': 'auto',
-                'width': pickerWidth + 'px',
-                'max-height': maxPickerHeight + 'px',
-                'height': 'auto',
-                'z-index': '10000',
-                'display': 'block',
-                'transform': 'none'
-            });
         }
 
         // Toggle emoji picker as global overlay
@@ -4882,10 +4804,7 @@ jQuery(document).ready(function () {
             
             // Position picker deterministically near the clicked trigger.
             if (picker.hasClass('active')) {
-                var positionedInBox = positionPickerInChatBox(picker, chatBox);
-                if (!positionedInBox) {
-                    positionPickerToTrigger(picker, jQuery(this));
-                }
+                psourceChatPositionEmojiPicker(picker[0], this);
             } else {
                 picker.css({'position': '', 'top': '', 'left': '', 'right': '', 'bottom': '', 'width': '', 'max-height': '', 'height': '', 'display': '', 'transform': '', 'margin': ''});
             }
@@ -5079,36 +4998,6 @@ jQuery(document).ready(function () {
             return document.querySelector('.psource-chat-emoji-picker');
         }
 
-        function findChatBox(trigger) {
-            if (!trigger || typeof trigger.closest !== 'function') {
-                return null;
-            }
-
-            return trigger.closest('.psource-chat-box');
-        }
-
-        function positionNativeInChatBox(picker, chatBox) {
-            if (!picker || !chatBox || document.body.classList.contains('psource-chat-pop-out') || typeof chatBox.getBoundingClientRect !== 'function') {
-                return false;
-            }
-
-            var boxRect = chatBox.getBoundingClientRect();
-            var boxWidth = Math.max(240, Math.round(boxRect.width));
-            var boxHeight = Math.max(220, Math.round(boxRect.height));
-
-            picker.style.position = 'fixed';
-            picker.style.left = Math.round(boxRect.left) + 'px';
-            picker.style.right = 'auto';
-            picker.style.top = Math.round(boxRect.top) + 'px';
-            picker.style.bottom = 'auto';
-            picker.style.width = boxWidth + 'px';
-            picker.style.maxHeight = boxHeight + 'px';
-            picker.style.height = boxHeight + 'px';
-            picker.style.zIndex = '10000';
-
-            return true;
-        }
-
         document.addEventListener('click', function(evt) {
             var trigger = evt.target.closest('.psource-chat-emoticons-menu');
             if (!trigger) {
@@ -5136,52 +5025,54 @@ jQuery(document).ready(function () {
                 }
                 picker.classList.add('active');
                 picker.style.display = 'block';
-                var chatBox = findChatBox(trigger);
-                var positionedInBox = positionNativeInChatBox(picker, chatBox);
-                if (positionedInBox) {
-                    return;
+                psourceChatPositionEmojiPicker(picker, trigger);
+                var search = picker.querySelector('.psource-chat-emoji-search');
+                if (search) {
+                    search.focus({ preventScroll: true });
                 }
-                var rect = trigger.getBoundingClientRect();
-                var viewportWidth = window.innerWidth || document.documentElement.clientWidth || 1024;
-                var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 768;
-                var pickerWidth = Math.min(320, Math.max(220, viewportWidth - 24));
-                var maxPickerHeight = Math.min(360, Math.max(180, viewportHeight - 24));
-                picker.style.position = 'fixed';
-                picker.style.top = '0';
-                picker.style.bottom = 'auto';
-                picker.style.left = '0';
-                picker.style.right = 'auto';
-                picker.style.width = pickerWidth + 'px';
-                picker.style.maxHeight = maxPickerHeight + 'px';
-                picker.style.height = 'auto';
-                picker.style.margin = '0';
-                picker.style.transform = 'none';
-                var desiredHeight = picker.getBoundingClientRect().height;
-                var left = rect.left;
-                if (left + pickerWidth > viewportWidth - 8) {
-                    left = viewportWidth - pickerWidth - 8;
-                }
-                if (left < 8) {
-                    left = 8;
-                }
-
-                var top = rect.bottom + 8;
-                if (top + desiredHeight > viewportHeight - 8) {
-                    top = rect.top - desiredHeight - 8;
-                }
-                if (top < 8) {
-                    top = 8;
-                }
-                picker.style.position = 'fixed';
-                picker.style.left = left + 'px';
-                picker.style.right = 'auto';
-                picker.style.top = top + 'px';
-                picker.style.bottom = 'auto';
-                picker.style.width = pickerWidth + 'px';
-                picker.style.maxHeight = maxPickerHeight + 'px';
-                picker.style.height = 'auto';
-                picker.style.zIndex = '10000';
-                picker.style.transform = 'none';
             }
         }, true);
     })();
+function psourceChatPositionEmojiPicker(picker, trigger) {
+    if (!picker || !trigger) {
+        return;
+    }
+    var rect = trigger.getBoundingClientRect();
+    var viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+    var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    var box = trigger.closest('.psource-chat-box');
+    var boxRect = box ? box.getBoundingClientRect() : null;
+    var width = Math.max(0, Math.min(320, viewportWidth - 16, boxRect ? boxRect.width : 320));
+    var above = Math.max(0, rect.top - 8);
+    var below = Math.max(0, viewportHeight - rect.bottom - 8);
+    var useAbove = above >= 160 || above >= below;
+    var available = useAbove ? above : below;
+    var height = Math.min(360, available);
+    picker.style.position = 'fixed';
+    picker.style.width = width + 'px';
+    picker.style.minWidth = '0';
+    picker.style.maxHeight = height + 'px';
+    picker.style.height = 'auto';
+    picker.style.left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8)) + 'px';
+    picker.style.right = 'auto';
+    picker.style.top = '0';
+    picker.style.bottom = 'auto';
+    picker.style.margin = '0';
+    picker.style.transform = 'none';
+    picker.style.zIndex = '10000';
+    var actualHeight = Math.min(height, picker.getBoundingClientRect().height);
+    picker.style.top = Math.max(8, useAbove ? rect.top - actualHeight - 4 : rect.bottom + 4) + 'px';
+    picker.psourceChatTrigger = trigger;
+}
+
+if (typeof window !== 'undefined') {
+    var psourceChatRefreshEmojiPosition = function() {
+        document.querySelectorAll('.psource-chat-emoji-picker.active').forEach(function(picker) {
+            if (picker.psourceChatTrigger && picker.psourceChatTrigger.isConnected) {
+                psourceChatPositionEmojiPicker(picker, picker.psourceChatTrigger);
+            }
+        });
+    };
+    window.addEventListener('resize', psourceChatRefreshEmojiPosition);
+    window.addEventListener('scroll', psourceChatRefreshEmojiPosition, true);
+}

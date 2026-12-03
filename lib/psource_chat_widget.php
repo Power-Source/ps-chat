@@ -137,6 +137,12 @@ if (!class_exists('PSOURCEChatWidget')) {
 				</select> <input id="<?php echo $this->get_field_id( 'row_time_format' ); ?>" type="text" style="width:100px;" name="<?php echo $this->get_field_name( 'row_time_format'); ?>" value="<?php echo $instance['row_time_format']; ?>"/>
 			</p>
 			<?php
+			PSource_Chat_UI_Styles::render_fields(
+				$instance,
+				$psource_chat->_chat_options_defaults['fonts_list'],
+				$this->get_field_name( 'ui' ),
+				$this->get_field_id( 'ui_' )
+			);
 			PSource_Chat_Mobile_Styles::render_fields(
 				$this->get_field_name( 'mobile_styles' ),
 				$this->get_field_id( 'mobile_styles' ),
@@ -166,6 +172,9 @@ if (!class_exists('PSOURCEChatWidget')) {
 		function update($new_instance, $old_instance) {
 			global $psource_chat;
 
+			if ( isset( $new_instance['ui'] ) && ! PSource_Chat_UI_Styles::valid( $new_instance['ui'], $psource_chat->_chat_options_defaults['fonts_list'] ) ) {
+				wp_die( esc_html__( 'Die Icon- oder Dropdown-Darstellung ist ungültig. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
+			}
 			if ( isset( $new_instance['push_instance'] ) && ! in_array( $new_instance['push_instance'], array( 'enabled', 'disabled' ), true ) ) {
 				wp_die( esc_html__( 'Die Push-Einstellung ist ungültig. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
 			}
@@ -177,6 +186,15 @@ if (!class_exists('PSOURCEChatWidget')) {
 			}
 			$instance = $old_instance;
 			$instance = $this->convert_settings_keys($instance);
+			if ( isset( $new_instance['ui'] ) ) {
+				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+					if ( ! empty( $new_instance['ui'][ $key ] ) ) {
+						$instance[ $key ] = $new_instance['ui'][ $key ];
+					} else {
+						unset( $instance[ $key ] );
+					}
+				}
+			}
 			if ( isset( $new_instance['push_instance'] ) ) {
 				$instance['push_instance'] = $new_instance['push_instance'];
 			}

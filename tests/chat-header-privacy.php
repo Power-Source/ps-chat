@@ -79,6 +79,7 @@ foreach ( array( '24', '65', '30px', array( 30 ) ) as $height ) {
 	check_chat( ! PSOURCE_Chat::valid_mobile_toolbar_height( $height ), 'Invalid mobile toolbar height must be rejected.' );
 }
 $settings_chat = new Chat_Header_Test();
+$settings_chat->_chat_options_defaults['fonts_list'] = array();
 $settings_chat->_chat_plugin_settings['options_version'] = 'test';
 $_POST = array(
 	'psource_chat_settings_save_wpnonce' => 'valid',
@@ -120,6 +121,20 @@ foreach ( array(
 	check_chat( ! PSource_Chat_Mobile_Styles::valid( $invalid_styles, $fonts ), 'Invalid mobile styles must be rejected.' );
 }
 $settings_chat->_chat_options_defaults['fonts_list'] = $fonts;
+$_POST['chat'] = array( 'section' => 'page', 'ui_menu_color' => '#123456', 'ui_menu_font' => 'Arial', 'ui_menu_size' => '18px' );
+$settings_chat->process_panel_actions();
+check_chat( $GLOBALS['saved_options']['psource-chat-page']['ui_menu_color'] === '#123456', 'Valid dropdown styles must be saved.' );
+$_POST['chat']['ui_menu_color'] = '#123456;display:none';
+$settings_chat->process_panel_actions();
+check_chat( $settings_chat->_admin_notice_messages_key === 'invalid-ui-styles' && $GLOBALS['saved_options']['psource-chat-page']['ui_menu_color'] === '#123456', 'Invalid dropdown styles must not overwrite saved settings.' );
+$chat->_chat_options['widget'] = array( 'ui_menu_color' => '#123456' );
+$chat->process_chat_shortcode( array( 'id' => 'widget-test', 'session_type' => 'widget', 'ui_menu_color' => '' ) );
+check_chat( $GLOBALS['checked_session']['ui_menu_color'] === '#123456', 'Empty widget styles must inherit their chat type.' );
+$chat->_chat_options['page'] = array( 'ui_menu_color' => '#123456' );
+$chat->process_chat_shortcode( array( 'id' => 'group-test', 'session_type' => 'bp-group', 'ui_menu_color' => '' ) );
+check_chat( $GLOBALS['checked_session']['ui_menu_color'] === '#123456', 'Empty group styles must inherit page defaults.' );
+$chat->process_chat_shortcode( array( 'id' => 'page-test', 'ui_menu_color' => '#abcdef' ) );
+check_chat( $GLOBALS['checked_session']['ui_menu_color'] === '#abcdef', 'A shortcode must override its chat type.' );
 $_POST['chat'] = array( 'section' => 'site', 'mobile_styles' => $styles, 'private_mobile_styles' => array( 'box_border_color' => '#fedcba' ) );
 $settings_chat->process_panel_actions();
 check_chat( $GLOBALS['saved_options']['psource-chat-site']['mobile_styles'] === $styles, 'Frontend mobile styles must be saved.' );

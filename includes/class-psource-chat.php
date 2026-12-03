@@ -3,6 +3,7 @@
 defined('ABSPATH') or die();
 
 require_once __DIR__ . '/class-psource-chat-mobile-styles.php';
+require_once __DIR__ . '/class-psource-chat-ui-styles.php';
 
 if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 	class PSOURCE_Chat {
@@ -988,6 +989,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'box_input_moderator_hide_label'		=>	__('Warte auf Moderator', 'psource-chat'),
 				'update_transient'                         => 'enabled'
 			);
+
+			foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+				$this->_chat_options_defaults['page'][ $key ] = '';
+			}
 
 			$this->_chat_options_defaults['site'] = wp_parse_args( array(
 				'session_type'               => 'site',
@@ -2934,6 +2939,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 						}
 					}
 
+					if ( ! PSource_Chat_UI_Styles::valid( $chat_settings, $this->_chat_options_defaults['fonts_list'] ) ) {
+						$this->_admin_notice_messages['invalid-ui-styles'] = __( 'Die Icon- oder Dropdown-Darstellung ist ungültig. Die Einstellungen wurden nicht gespeichert.', 'psource-chat' );
+						$this->_admin_notice_messages_key = 'invalid-ui-styles';
+						return;
+					}
+
 					foreach ( array( 'mobile_styles', 'private_mobile_styles' ) as $style_setting ) {
 						if ( isset( $chat_settings[ $style_setting ] ) && ! PSource_Chat_Mobile_Styles::valid( $chat_settings[ $style_setting ], $this->_chat_options_defaults['fonts_list'] ) ) {
 							$this->_admin_notice_messages['invalid-mobile-styles'] = __( 'Die mobilen Styles sind ungültig. Bitte prüfe Größen, Farben und Schriften; die Einstellungen wurden nicht gespeichert.', 'psource-chat' );
@@ -3622,6 +3633,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 			} else if ( ( isset( $atts['session_type'] ) ) && ( $atts['session_type'] == 'widget' ) ) {
 				//$atts = $this->convert_config('widget', $atts);
+				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+					if ( isset( $atts[ $key ] ) && $atts[ $key ] === '' ) {
+						unset( $atts[ $key ] );
+					}
+				}
 				$chat_session                 = wp_parse_args( $atts, $this->_chat_options['widget'] );
 				$chat_session['session_type'] = 'widget';
 				if ( isset( $atts['mobile_styles'] ) && is_array( $atts['mobile_styles'] ) ) {
@@ -3631,6 +3647,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					} ) );
 				}
 			} else if ( ( isset( $atts['session_type'] ) ) && ( $atts['session_type'] == 'bp-group' ) ) {
+				foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+					if ( isset( $atts[ $key ] ) && $atts[ $key ] === '' ) {
+						unset( $atts[ $key ] );
+					}
+				}
 				$chat_session                 = wp_parse_args( $atts, $this->_chat_options['page'] );
 				$chat_session['session_type'] = 'bp-group';
 			} else {
@@ -4533,6 +4554,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$content .= '@media (max-width:768px){' . PSource_Chat_Mobile_Styles::css( $mobile_styles, $fonts, $CSS_prefix, false, $chat_session['users_list_position'] ) . '}';
 				$content .= PSource_Chat_Mobile_Styles::css( $mobile_styles, $fonts, '#psource-chat-mobile-group ' . $CSS_prefix, true, $chat_session['users_list_position'] );
 			}
+			$content .= PSource_Chat_UI_Styles::css( $chat_session, $this->_chat_options_defaults['fonts_list'], $CSS_prefix );
+			$content .= PSource_Chat_UI_Styles::css( $chat_session, $this->_chat_options_defaults['fonts_list'], '#psource-chat-mobile-group ' . $CSS_prefix );
 			$content .= '</style>';
 
 			return $content;
@@ -4793,11 +4816,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				}
 
 				if ( $chat_session['box_sound'] == "enabled" ) {
-					$content .= '<li class="psource-chat-action-menu-item-sound-on"><a href="#" class="psource-chat-action-sound" role="button" title="' .
-					            __( 'Schalte Chat-Sound aus', 'psource-chat' ) . '"><img height="16" width="16" src="' . $this->get_plugin_url( '/images/sound-on.png' ) . '" alt="' . __( 'Schalte Chat-Sound aus', 'psource-chat' ) . '" class="psource-chat-sound-on" title="' . __( 'Schalte Chat-Sound aus', 'psource-chat' ) . '" /></a></li>';
+					$content .= '<li class="psource-chat-action-menu-item-sound-on"><a href="#" class="psource-chat-action-sound" role="button" aria-label="' .
+					            esc_attr__( 'Schalte Chat-Sound aus', 'psource-chat' ) . '" title="' . esc_attr__( 'Schalte Chat-Sound aus', 'psource-chat' ) . '"><span class="psource-chat-icon-sound-on" aria-hidden="true"></span></a></li>';
 
-				$content .= '<li class="psource-chat-action-menu-item-sound-off"><a href="#" class="psource-chat-action-sound" role="button" title="' .
-				            __( 'Schalte Chat-Sound ein', 'psource-chat' ) . '"><img height="16" width="16" src="' . $this->get_plugin_url( '/images/sound-off.png' ) . '" alt="' . __( 'Schalte Chat-Sound ein', 'psource-chat' ) . '" class="psource-chat-sound-off" title="' . __( 'Schalte Chat-Sound ein', 'psource-chat' ) . '" /></a></li>';
+				$content .= '<li class="psource-chat-action-menu-item-sound-off"><a href="#" class="psource-chat-action-sound" role="button" aria-label="' .
+				            esc_attr__( 'Schalte Chat-Sound ein', 'psource-chat' ) . '" title="' . esc_attr__( 'Schalte Chat-Sound ein', 'psource-chat' ) . '"><span class="psource-chat-icon-sound-off" aria-hidden="true"></span></a></li>';
 			}
 
 			// File upload button
@@ -5358,7 +5381,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 
 			if ( $chat_session['session_type'] == "private" ) {
-				$chat_action_menu .= '<li class="psource-chat-action-menu-item-exit"><a href="#" class="psource-chat-action-exit">' .
+				$chat_action_menu .= '<li class="psource-chat-action-menu-item-exit"><a href="#" class="psource-chat-action-exit"><span class="psource-chat-icon-exit"></span>' .
 				__( 'Chat verlassen', 'psource-chat' ) . '</a></li>';
 			}
 

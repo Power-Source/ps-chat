@@ -5,7 +5,7 @@ Requires at least: 5.0
 Requires CP: 2.7
 Tested up to: 7.1.0
 ClassicPress: 2.7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 Requires PHP: 8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -42,6 +42,8 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 == ChangeLog ==
 
 = 1.1.8 =
+* Darstellung: Moderne Dropdown-Icons sowie Farben und Dropdown-Schrift für Chatarten und einzelne Chats anpassbar
+* Emoji-Picker: Öffnet sich am Eingabebereich und passt sich dem verfügbaren Platz an
 * Integration: Optionale Anbindung an PSOURCE Push Management für Website-, Netzwerk-, Beitrags-, Seiten-, Widget-, Dashboard-, private und Gruppenchats mit zentraler Abo-Verwaltung und Netzwerksteuerung
 * Push: Private Nachrichten und Einladungen öffnen den zugehörigen Chat; Widget- und Beitragschat-Instanzen können einzeln von Push ausgenommen werden
 * Entwickler: Aktionen nach erfolgreichem Speichern regulärer Chatnachrichten und privater Einladungen ergänzt

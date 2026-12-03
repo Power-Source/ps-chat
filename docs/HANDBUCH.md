@@ -168,6 +168,17 @@ Gruppeneinstellungen. Widget-Instanzen können einzelne mobile Vorgaben unter
 mobile Vorgabe des Widgetchats. Für private Chats gibt es im
 Frontendchat eigene gemeinsame Mobile-Styles.
 
+Unter **Box Aussehen → Icons und Dropdownmenü** lassen sich die Farben der
+Titel-Icons, des Einstellungsmenüs und der Werkzeugschaltflächen anpassen.
+Für das Dropdown stehen außerdem Schrift und Schriftgröße zur Auswahl;
+„Vom Theme übernehmen“ verwendet die Schrift beziehungsweise Schriftgröße
+des umgebenden Themes. Leere Felder behalten die jeweilige Vorgabe; Farben
+werden als Hexwerte wie `#ffffff` eingegeben. Die Einstellungen gelten je
+Chatart; Beitrags- und Seitenchats können im Chat-Einfügedialog, Gruppenchats
+in ihren Gruppeneinstellungen und Widgetchats unter **Design → Widgets**
+individuell angepasst werden. Leere Widget- und Gruppenfelder übernehmen die
+Vorgaben der jeweiligen Chatart. Farbige Emojis behalten ihre eigenen Farben.
+
 ### Widgetchat
 
 Konfiguriere **PS-Chat → Widgetchat** und füge das passende Widget danach
@@ -491,7 +502,9 @@ Dateitypen und Berechtigungen dafür bewusst geplant sind. Für öffentliche ode
 große Communities ist es sinnvoll, erlaubte Dateitypen und die maximale
 Dateigröße restriktiv zu halten.
 
-Der Emoji-Picker bietet Kategorien und Suche. In der kompakten
+Der Emoji-Picker öffnet sich beim Emoji-Symbol nahe der Eingabe und bietet
+Kategorien und Suche. Bei Platzmangel wird er am sichtbaren Fenster begrenzt.
+In der kompakten
 Markup-Werkzeugleiste können Nutzer außerdem Fett-, Kursiv-, Code- und
 Link-Markierungen verwenden.
 

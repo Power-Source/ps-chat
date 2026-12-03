@@ -800,6 +800,11 @@ function psource_chat_form_section_container( $form_section = 'page' ) {
 		</table>
 	</fieldset>
 	<?php
+	$ui_values = array();
+	foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
+		$ui_values[ $key ] = $psource_chat->get_option( $key, $form_section );
+	}
+	PSource_Chat_UI_Styles::render_fields( $ui_values, $psource_chat->_chat_options_defaults['fonts_list'] );
 	PSource_Chat_Mobile_Styles::render_fields(
 		'chat[mobile_styles]', 'chat-mobile-styles',
 		$psource_chat->get_option( 'mobile_styles', $form_section ),

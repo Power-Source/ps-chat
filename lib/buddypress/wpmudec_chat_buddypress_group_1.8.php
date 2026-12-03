@@ -188,6 +188,10 @@ class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
 			return false;
 		}
 
+		if ( isset( $_POST['chat'] ) && ! PSource_Chat_UI_Styles::valid( $_POST['chat'], $psource_chat->_chat_options_defaults['fonts_list'] ) ) {
+			bp_core_add_message( __( 'Die Icon- oder Dropdown-Darstellung ist ungültig. Die Einstellungen wurden nicht gespeichert.', 'psource-chat' ), 'error' );
+			return false;
+		}
 		if ( isset( $_POST['chat']['mobile_toolbar_height'] ) && ! PSOURCE_Chat::valid_mobile_toolbar_height( $_POST['chat']['mobile_toolbar_height'] ) ) {
 			bp_core_add_message( __( 'Die Höhe der mobilen Werkzeugleiste muss zwischen 25 und 64 Pixeln liegen.', 'psource-chat' ), 'error' );
 			return false;
