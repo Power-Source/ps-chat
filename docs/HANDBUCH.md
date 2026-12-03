@@ -69,6 +69,30 @@ oder die Fenster nebeneinander nicht genügend Platz haben. Unter
 Breakpoint angepasst werden. Zulässig sind 320 bis 1024 Pixel; der Standard
 liegt bei 768 Pixeln. Ist die Gruppierung deaktiviert, werden die Chats nicht
 automatisch in Tabs zusammengefasst.
+Die Tableiste übernimmt Höhe, Schriftgröße und Farben vom jeweils aktiven
+Chat. Die Höhe des eigentlichen Titelbereichs lässt sich in den
+Container-Einstellungen des Chats festlegen.
+Unter **Nachrichteneingabe → Mobile Werkzeugleiste: Höhe** lässt sich die
+Größe der mobilen Werkzeugschaltflächen zwischen 25 und 64 Pixeln einstellen
+(Standard: 30 Pixel). Symbole skalieren mit; bei Platzmangel lässt sich die
+Leiste seitlich scrollen. Die Einstellung gilt für die jeweilige Chatart
+beziehungsweise bei Gruppen für den jeweiligen Gruppenchat. Für private
+Chats gibt es unter **Frontendchat → Nachrichteneingabe** eine eigene
+gemeinsame Vorgabe. Bleibt diese leer, gilt die Höhe des Frontendchats.
+Der Hintergrund um die Nachrichteneingabe verwendet die Hintergrundfarbe der
+Chatbox; die mobilen Werkzeugschaltflächen verwenden die Text- und
+Hintergrundfarbe der Nachrichteneingabe.
+
+Unter **Box Aussehen → Mobile Styles** können Breite, Höhe, Titel, Farben,
+Schriften, Nachrichten, Eingabe und Teilnehmerliste getrennt für die mobile
+Ansicht angepasst werden. Leere Felder übernehmen die normale Darstellung;
+Größen benötigen eine Einheit wie `px`, `%` oder `rem`, Farben einen
+Hexwert. Die Vorgaben gelten bis 768 Pixel und für tatsächlich gruppierte
+Chats auch bei breiteren Fenstern. Gruppen verwenden ihre eigenen
+Gruppeneinstellungen. Widget-Instanzen können einzelne mobile Vorgaben unter
+**Design → Widgets** überschreiben; leere Widget-Felder übernehmen die
+mobile Vorgabe des Widgetchats. Für private Chats gibt es im
+Frontendchat eigene gemeinsame Mobile-Styles.
 
 ### Widgetchat
 
@@ -104,6 +128,17 @@ Die Einstellung steuert nur die Darstellung der Liste. Teilnehmerdaten
 werden weiterhin für andere Chatfunktionen übertragen; Namen können
 beispielsweise in Nachrichten und privaten Chattiteln erscheinen. Sie ist
 deshalb keine Datenschutz- oder Zugriffssperre.
+
+### Teilnehmer-Kontextmenü
+
+Unter **Benutzerliste → Teilnehmer-Kontextmenü** lassen sich die angebotenen
+Aktionen getrennt für Mitglieder und Gäste auswählen. Das Menü erscheint an
+anderen Teilnehmern; die Namens- oder Avatar-Schaltfläche fügt weiterhin eine
+Erwähnung ein. Aktionen für Meldung und Moderation nutzen eine vorhandene,
+angezeigte Nachricht des Teilnehmers und die zugehörigen Berechtigungen.
+Ohne solche Nachricht stehen sie nicht zur Verfügung; Gast-Sperren benötigen
+zusätzlich eine verifizierte IP-Adresse. Das Bannmenü verwendet dieselben
+serverseitigen Prüfungen wie die Nachrichtenleiste.
 
 ### Private Chats und Einladungen
 
@@ -158,6 +193,17 @@ Mitglieder und geeigneter Gastnachrichten die Aktionen **Stummschalten** und **B
 Moderationsleiste. Die Aktionen sind nicht an eigenen Nachrichten sichtbar.
 Gib die Dauer in Minuten und optional einen internen Grund an. Beim Bann
 öffnet das Schild ein Menü für zeitlich begrenzte oder dauerhafte Sperren.
+Bei Nachrichten mit überprüft gespeicherter IP-Adresse kann dort auch die
+IP eines Mitglieds zeitlich begrenzt oder dauerhaft gesperrt werden. Das
+kann weitere Personen am selben Anschluss betreffen.
+Administratoren können im selben Menü das Konto oder eine überprüfte
+IP-Adresse auf die jeweilige Ausnahmeliste setzen. Bestehende Konto- oder
+IP-Sperren der entsprechenden Art wirken dann nicht, bis die Ausnahme
+entfernt wird.
+Wer Benutzerkonten löschen darf, kann aus dem Bannmenü die
+Bestätigungsseite der WordPress- beziehungsweise Netzwerk-Benutzerverwaltung
+für das Konto öffnen. PS Chat löscht das Konto nicht selbst; Konten auf der
+Ausnahmeliste sind von dieser Aktion ausgeschlossen.
 Zusätzlich entscheidest Du, ob der Lesezugriff gesperrt wird. Eine dauerhafte
 Sperre bleibt bis zur manuellen
 Aufhebung in **Chat-Sperren** aktiv. Stummschaltungen benötigen eine
@@ -233,6 +279,13 @@ WordPress-Kontos beim Senden geprüft; Moderatoren sind ausgenommen. Bei Gästen
 ist die angegebene E-Mail-Adresse nicht verifiziert und kann geändert werden.
 Die Liste ist deshalb keine zuverlässige Kontosperre für Gäste. Sie bietet
 weder einen Ablaufzeitpunkt noch eine Sperre des Lesezugriffs.
+
+Unter **PS-Chat → Allgemein → Blockiere IP/User** schützt die
+**Konto-Ausnahmeliste** eingetragene Benutzer-IDs vor Konto- und
+E-Mail-Sperren auf dieser Website. Bereits vorhandene Kontosperren werden
+während der Ausnahme nicht angewendet; neue werden abgelehnt. Entfernst Du
+die Ausnahme, gelten noch aktive Sperren wieder. IP-Sperren sind davon
+unabhängig und können auch ein ausgenommenes Konto betreffen.
 
 ### Multisite
 

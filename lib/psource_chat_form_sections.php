@@ -799,7 +799,21 @@ function psource_chat_form_section_container( $form_section = 'page' ) {
 
 		</table>
 	</fieldset>
-<?php
+	<?php
+	PSource_Chat_Mobile_Styles::render_fields(
+		'chat[mobile_styles]', 'chat-mobile-styles',
+		$psource_chat->get_option( 'mobile_styles', $form_section ),
+		$psource_chat->_chat_options_defaults['fonts_list'],
+		__( 'Mobile Styles', 'psource-chat' )
+	);
+	if ( $form_section === 'site' ) {
+		PSource_Chat_Mobile_Styles::render_fields(
+			'chat[private_mobile_styles]', 'chat-private-mobile-styles',
+			$psource_chat->get_option( 'private_mobile_styles', 'site' ),
+			$psource_chat->_chat_options_defaults['fonts_list'],
+			__( 'Mobile Styles für private Chats', 'psource-chat' )
+		);
+	}
 }
 
 function psource_chat_form_section_messages_wrapper( $form_section = 'page' ) {
@@ -1096,6 +1110,24 @@ function psource_chat_form_section_messages_input( $form_section = 'page' ) {
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'row_message_input_height', 'tip' ); ?></td>
 			</tr>
+			<tr>
+				<td class="chat-label-column"><label for="chat_mobile_toolbar_height"><?php esc_html_e( 'Mobile Werkzeugleiste: Höhe', 'psource-chat' ); ?></label></td>
+				<td class="chat-value-column">
+					<input type="number" id="chat_mobile_toolbar_height" name="chat[mobile_toolbar_height]" min="25" max="64" step="1" value="<?php echo esc_attr( $psource_chat->get_option( 'mobile_toolbar_height', $form_section ) ); ?>"/>
+					<p class="description"><?php esc_html_e( '25 bis 64 Pixel. Schaltflächen und Symbole passen sich an; bei Platzmangel ist die Leiste seitlich scrollbar.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
+			<?php if ( $form_section === 'site' ) : ?>
+			<tr>
+				<td class="chat-label-column"><label for="chat_private_mobile_toolbar_height"><?php esc_html_e( 'Private Chats: mobile Werkzeugleistenhöhe', 'psource-chat' ); ?></label></td>
+				<td class="chat-value-column">
+					<input type="number" id="chat_private_mobile_toolbar_height" name="chat[private_mobile_toolbar_height]" min="25" max="64" step="1" value="<?php echo esc_attr( $psource_chat->get_option( 'private_mobile_toolbar_height', 'site' ) ); ?>"/>
+					<p class="description"><?php esc_html_e( 'Gilt für alle privaten Chats dieser Website. Leer übernimmt die Höhe des Frontendchats.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
+			<?php endif; ?>
 			<tr>
 				<td class="chat-label-column">
 					<label for="chat_row_message_input_lock"><?php _e( 'Verhindere dass Benutzer die Höhe ändern', 'psource-chat' ); ?></label>
@@ -1800,6 +1832,19 @@ function psource_chat_form_section_block_users_global( $form_section = 'global' 
 				</td>
 				<td class="chat-help-column"><?php echo psource_chat_get_help_item( 'blocked_users', 'tip' ); ?></td>
 			</tr>
+			<tr>
+				<td class="chat-label-column chat-label-column-top">
+					<label for="chat_allowed_user_ids"><?php esc_html_e( 'Konto-Ausnahmeliste', 'psource-chat' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Eine bestehende Benutzer-ID pro Zeile. Diese Konten sind von Kontosperren ausgenommen; IP-Sperren gelten weiterhin.', 'psource-chat' ); ?></p>
+				</td>
+				<td class="chat-value-column">
+					<textarea id="chat_allowed_user_ids" name="chat[allowed_user_ids]" cols="40" rows="8"><?php
+						$allowed_user_ids = $psource_chat->get_option( 'allowed_user_ids', $form_section );
+						echo esc_textarea( is_array( $allowed_user_ids ) ? implode( "\n", $allowed_user_ids ) : '' );
+					?></textarea>
+				</td>
+				<td class="chat-help-column"></td>
+			</tr>
 		</table>
 	</fieldset>
 <?php
@@ -2317,6 +2362,34 @@ function psource_chat_users_list( $form_section = 'page' ) {
 	<p class="info"><?php _e( "Bei schmalen Bereichen werden die Einträge automatisch umgebrochen. Für links oder rechts eignen sich Avatare oder Avatare und Namen; oberhalb oder unterhalb funktionieren Namen oder Avatare und Namen.", 'psource-chat' ); ?></p>
 
 	<table border="0" cellpadding="4" cellspacing="0">
+	<tr>
+		<td class="chat-label-column chat-label-column-top"><?php esc_html_e( 'Teilnehmer-Kontextmenü', 'psource-chat' ); ?></td>
+		<td class="chat-value-column">
+			<?php
+			$context_actions = $psource_chat->get_option( 'users_list_context_actions', $form_section );
+			$context_actions = is_array( $context_actions ) ? $context_actions : array();
+			$context_labels = array(
+				'invite' => __( 'Privaten Chat starten', 'psource-chat' ),
+				'friend' => __( 'Freundschaft', 'psource-chat' ),
+				'report' => __( 'Melden', 'psource-chat' ),
+				'hide' => __( 'Nachricht ausblenden', 'psource-chat' ),
+				'mute' => __( 'Stummschalten', 'psource-chat' ),
+				'ban' => __( 'Bannmenü', 'psource-chat' ),
+			);
+			foreach ( array( 'wordpress' => __( 'Mitglieder', 'psource-chat' ), 'public_user' => __( 'Gäste', 'psource-chat' ) ) as $type => $label ) :
+				$available = $type === 'wordpress' ? array_keys( $context_labels ) : array( 'report', 'hide', 'mute', 'ban' );
+				$selected_actions = isset( $context_actions[ $type ] ) && is_array( $context_actions[ $type ] ) ? $context_actions[ $type ] : array();
+				?>
+				<strong><?php echo esc_html( $label ); ?></strong><br>
+				<input type="hidden" name="chat[users_list_context_actions][<?php echo esc_attr( $type ); ?>][]" value="">
+				<?php foreach ( $available as $action ) : ?>
+					<label><input type="checkbox" name="chat[users_list_context_actions][<?php echo esc_attr( $type ); ?>][]" value="<?php echo esc_attr( $action ); ?>" <?php checked( in_array( $action, $selected_actions, true ) ); ?>> <?php echo esc_html( $context_labels[ $action ] ); ?></label><br>
+				<?php endforeach; ?>
+			<?php endforeach; ?>
+			<p class="description"><?php esc_html_e( 'Aktionen erscheinen nur mit den erforderlichen Rechten. Moderation und Meldung benötigen eine vorhandene Nachricht; Gast-Sperren zusätzlich eine verifizierte IP-Adresse.', 'psource-chat' ); ?></p>
+		</td>
+		<td class="chat-help-column"></td>
+	</tr>
 	<tr>
 		<td class="chat-label-column">
 			<label for="chat_users_list_position"><?php _e( "Position der Benutzerliste anzeigen", 'psource-chat' );

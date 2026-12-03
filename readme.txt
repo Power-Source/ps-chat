@@ -55,6 +55,7 @@ PS Chat ist ein leistungsfähiges, komplett selbstgehostetes Chat‑Plugin für 
 * UI: Einstellbare Höhe der Chat-Kopfzeile und überarbeitete Menüicons
 * Private Chats: Person-plus-Symbol in der Kopfzeile zum Einladen weiterer Teilnehmer; Admins steuern PS-Community-Freundesauswahl, Benutzersuche und Ergebnisanzeige
 * Benutzerliste: Eigenen Teilnehmer anzeigen, neues Format „Avatare und Namen“ sowie responsive, umbrechende Einträge; mobile Listen bleiben sichtbar
+* Benutzerliste: Konfigurierbares Teilnehmermenü für Mitglieder und Gäste mit vorhandenen, berechtigungsgeprüften Chat- und Moderationsaktionen
 
 = 1.1.6 =
 * Fix: jQuery-Migrate-Warnungen (removeAttr bei boolschen Attributen wie hidden) beim Aufheben der mobilen Chat-Gruppierung behoben

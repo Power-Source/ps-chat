@@ -36,7 +36,7 @@ class User_Block_Test_DB {
 	}
 	public function get_results( $query ) {
 		check_user_block( strpos( $query, 'LOWER(u.user_email)' ) !== false, 'Rows must be resolved from account email addresses.' );
-		return array( (object) array( 'id' => 7, 'timestamp' => '2025-01-01 00:00:00' ) );
+		return array( (object) array( 'id' => 7, 'user_id' => 3, 'timestamp' => '2025-01-01 00:00:00' ) );
 	}
 }
 
@@ -79,6 +79,10 @@ $chat = new User_Block_Test_Chat();
 check_user_block( $chat->chat_session_current_user_blocked( $session ), 'The authenticated account, not the browser email, determines blocking.' );
 check_user_block( $chat->chat_session_send_message( 'Test', $session ) === false, 'Blocked accounts cannot send messages.' );
 check_user_block( $chat->chat_session_get_blocked_user_rows( $session ) === array( strtotime( '2025-01-01 00:00:00' ) . '-7' ), 'Expose message identifiers rather than email addresses.' );
+$chat->_chat_options['global']['allowed_user_ids'] = array( 2, 3 );
+check_user_block( ! $chat->chat_session_current_user_blocked( $session ), 'Allowed accounts bypass the email block list.' );
+check_user_block( $chat->chat_session_get_blocked_user_rows( $session ) === array(), 'Allowed account messages are not marked as blocked.' );
+$chat->_chat_options['global']['allowed_user_ids'] = array();
 $metadata = $chat->chat_session_update_global_log( $session, array( 'blocked-users' => array( 'secret@example.test' ) ) );
 check_user_block( ! isset( $metadata['blocked-users'] ) && $metadata['current-user-blocked'] === true, 'Polling must not expose the email block list.' );
 $GLOBALS['moderator'] = true;
@@ -90,6 +94,9 @@ $_POST = array(
 );
 request_user_block( $chat, 'success' );
 check_user_block( $GLOBALS['options'][1]['blocked_users'] === array( 'target@example.test' ), 'The target must come from the stored message.' );
+$chat->_chat_options['global']['allowed_user_ids'] = array( 3 );
+request_user_block( $chat, 'HTTP 400' );
+$chat->_chat_options['global']['allowed_user_ids'] = array();
 $_POST['nonce'] = 'invalid';
 request_user_block( $chat, 'HTTP 200' );
 $_POST['nonce'] = 'valid';

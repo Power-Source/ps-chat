@@ -91,8 +91,11 @@ class PSource_Chat_Sanctions {
 	 * @return array|null|WP_Error Active restriction, null if absent, or database error.
 	 */
 	public static function active( $user_id ) {
-		global $wpdb;
+		global $wpdb, $psource_chat;
 		if ( ! $user_id ) {
+			return null;
+		}
+		if ( isset( $psource_chat ) && $psource_chat->chat_session_user_allowed( $user_id ) ) {
 			return null;
 		}
 		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
@@ -233,13 +236,16 @@ class PSource_Chat_Sanctions {
 	 * @return true|WP_Error
 	 */
 	public static function save( $user_id, $kind, $minutes, $read_denied, $reason ) {
-		global $wpdb;
+		global $wpdb, $psource_chat;
 		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
 			return new WP_Error( 'sanctions_unavailable', __( 'Die Sperrverwaltung ist nicht verfügbar.', 'psource-chat' ) );
 		}
 		if ( ! is_int( $user_id ) || ! is_int( $minutes ) || ! $user_id || ! get_userdata( $user_id ) || $user_id === get_current_user_id()
 			|| ! in_array( $kind, array( 'mute', 'ban' ), true ) || $minutes < 0 || ( $minutes === 0 && $kind !== 'ban' ) || $minutes > 5256000 ) {
 			return new WP_Error( 'invalid_sanction', __( 'Benutzer oder Sperrdauer sind ungültig.', 'psource-chat' ) );
+		}
+		if ( isset( $psource_chat ) && $psource_chat->chat_session_user_allowed( $user_id ) ) {
+			return new WP_Error( 'allowed_user', __( 'Dieses Konto steht auf der Ausnahmeliste.', 'psource-chat' ) );
 		}
 		$now = time();
 		$result = $wpdb->query( $wpdb->prepare(

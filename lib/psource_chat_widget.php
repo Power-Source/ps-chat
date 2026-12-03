@@ -136,6 +136,21 @@ if (!class_exists('PSOURCEChatWidget')) {
 						_e("Deaktiviert", 'psource-chat'); ?></option>
 				</select> <input id="<?php echo $this->get_field_id( 'row_time_format' ); ?>" type="text" style="width:100px;" name="<?php echo $this->get_field_name( 'row_time_format'); ?>" value="<?php echo $instance['row_time_format']; ?>"/>
 			</p>
+			<?php
+			PSource_Chat_Mobile_Styles::render_fields(
+				$this->get_field_name( 'mobile_styles' ),
+				$this->get_field_id( 'mobile_styles' ),
+				isset( $instance['mobile_styles'] ) ? $instance['mobile_styles'] : array(),
+				$psource_chat->_chat_options_defaults['fonts_list'],
+				__( 'Mobile Styles für dieses Widget', 'psource-chat' ),
+				__( 'Leere Felder übernehmen die mobilen Vorgaben des Widgetchats. Größen mit Einheit angeben, z. B. 30px oder 90%. Farben als Hexwert, z. B. #ffffff.', 'psource-chat' )
+			);
+			?>
+			<p>
+				<label for="<?php echo esc_attr( $this->get_field_id( 'mobile_toolbar_height' ) ); ?>"><?php esc_html_e( 'Mobile Werkzeugleistenhöhe', 'psource-chat' ); ?></label>
+				<input type="number" min="25" max="64" step="1" id="<?php echo esc_attr( $this->get_field_id( 'mobile_toolbar_height' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'mobile_toolbar_height' ) ); ?>" value="<?php echo esc_attr( isset( $instance['mobile_toolbar_height'] ) ? $instance['mobile_toolbar_height'] : '' ); ?>" />
+				<span class="description"><?php esc_html_e( 'Leer übernimmt die Vorgabe des Widgetchats.', 'psource-chat' ); ?></span>
+			</p>
 			<p><?php _e('Mehr Kontrolle über Widgets-Optionen über', 'psource-chat')?> <a
 				href="<?php echo admin_url( 'admin.php?page=chat_settings_panel_widget'); ?>"><?php _e('Widget Einstellungen', 'psource-chat'); ?></a></p>
 			<?php
@@ -144,9 +159,27 @@ if (!class_exists('PSOURCEChatWidget')) {
 		function update($new_instance, $old_instance) {
 			global $psource_chat;
 
+			if ( isset( $new_instance['mobile_styles'] ) && ! PSource_Chat_Mobile_Styles::valid( $new_instance['mobile_styles'], $psource_chat->_chat_options_defaults['fonts_list'] ) ) {
+				wp_die( esc_html__( 'Die mobilen Styles sind ungültig. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
+			}
+			if ( isset( $new_instance['mobile_toolbar_height'] ) && $new_instance['mobile_toolbar_height'] !== '' && ! PSOURCE_Chat::valid_mobile_toolbar_height( $new_instance['mobile_toolbar_height'] ) ) {
+				wp_die( esc_html__( 'Die mobile Werkzeugleistenhöhe muss zwischen 25 und 64 Pixeln liegen. Das Widget wurde nicht gespeichert.', 'psource-chat' ), '', array( 'response' => 400 ) );
+			}
 			$instance = $old_instance;
 			$instance = $this->convert_settings_keys($instance);
 
+			if ( isset( $new_instance['mobile_styles'] ) ) {
+				$instance['mobile_styles'] = array_filter( $new_instance['mobile_styles'], function ( $value ) {
+					return trim( $value ) !== '';
+				} );
+			}
+			if ( isset( $new_instance['mobile_toolbar_height'] ) ) {
+				if ( $new_instance['mobile_toolbar_height'] === '' ) {
+					unset( $instance['mobile_toolbar_height'] );
+				} else {
+					$instance['mobile_toolbar_height'] = (int) $new_instance['mobile_toolbar_height'];
+				}
+			}
 			if (isset($new_instance['box_title'])) {
 				$instance['box_title'] 			= strip_tags($new_instance['box_title']);
 			}

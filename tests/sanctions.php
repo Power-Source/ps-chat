@@ -26,10 +26,16 @@ function sanitize_text_field( $value ) { return $value; }
 function sanitize_textarea_field( $value ) { return $value; }
 function absint( $value ) { return abs( (int) $value ); }
 function wp_verify_nonce( $nonce, $action ) { return $nonce === 'valid'; }
+function is_multisite() { return false; }
+function update_option( $key, $value ) { $GLOBALS['saved_options'][ $key ] = $value; return true; }
+function get_option( $key, $default = false ) { return isset( $GLOBALS['saved_options'][ $key ] ) ? $GLOBALS['saved_options'][ $key ] : $default; }
+function admin_url( $path ) { return 'https://example.test/wp-admin/' . $path; }
+function add_query_arg( $args, $url ) { return $url . '?' . http_build_query( $args ); }
+function wp_nonce_url( $url, $action ) { return $url . '&_wpnonce=' . $action; }
 function get_transient( $key ) { return isset( $GLOBALS['sessions'][ $key ] ) ? $GLOBALS['sessions'][ $key ] : false; }
 function wp_send_json( $data, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
 function wp_send_json_error( $data = null, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
-function wp_send_json_success() { throw new RuntimeException( 'success' ); }
+function wp_send_json_success( $data = null ) { $GLOBALS['json_data'] = $data; throw new RuntimeException( 'success' ); }
 
 require dirname( __DIR__ ) . '/includes/class-psource-chat-sanctions.php';
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
@@ -68,8 +74,9 @@ class Sanction_Test_DB {
 		return $row && ( $row['expires_at'] === 0 || $row['expires_at'] > $now ) ? $row : null;
 	}
 	public function get_var( $query ) {
-		if ( strpos( $query, "user_type='public_user'" ) !== false ) {
-			return $this->args === array( 9, 1, 'room', 'page' ) ? '192.0.2.9' : null;
+		if ( strpos( $query, "ip_verified=1" ) !== false ) {
+			if ( $this->args === array( 9, 1, 'room', 'page' ) ) return '192.0.2.9';
+			return $this->args === array( 7, 1, 'room', 'page' ) && strpos( $query, "user_type IN ('wordpress','public_user')" ) !== false ? '192.0.2.9' : null;
 		}
 		check_sanction( strpos( $query, "m.user_type='wordpress'" ) !== false, 'Target must be a WordPress author.' );
 		return in_array( $this->args, array(
@@ -84,6 +91,7 @@ class Sanction_Test_Chat extends PSOURCE_Chat {
 	public function get_option( $key, $section = 'page' ) {
 		if ( $key === 'moderator_roles' ) return $GLOBALS['site_moderator_roles'];
 		if ( $key === 'allowed_ip_addresses' ) return $GLOBALS['allowed_ip_addresses'];
+		if ( $key === 'allowed_user_ids' ) return $GLOBALS['allowed_user_ids'];
 		return array();
 	}
 }
@@ -108,6 +116,7 @@ $GLOBALS['moderator'] = true;
 $GLOBALS['roles'] = array( 'subscriber' );
 $GLOBALS['site_moderator_roles'] = array( 'editor' );
 $GLOBALS['allowed_ip_addresses'] = array();
+$GLOBALS['allowed_user_ids'] = array();
 $GLOBALS['participant'] = true;
 $session = array( 'id' => 'room', 'blog_id' => 1, 'session_type' => 'page' );
 $GLOBALS['sessions'] = array( 'chat-session-room-page' => $session );
@@ -133,6 +142,54 @@ $_POST = array(
 );
 request_sanction( $chat, 'success' );
 check_sanction( isset( $GLOBALS['wpdb']->rows[1][20] ) && ! isset( $GLOBALS['wpdb']->rows[1][30] ), 'The target must be resolved from the message, not the request.' );
+$_POST['target'] = 'ip';
+request_sanction( $chat, 'success' );
+check_sanction( isset( $GLOBALS['wpdb']->ip_rows[1]['192.0.2.9'] ), 'An account IP ban must use the verified address of the message.' );
+$_POST['target'] = 'invalid';
+request_sanction( $chat, 'HTTP 403' );
+$_POST['target'] = 'ip';
+$_POST['kind'] = 'mute';
+request_sanction( $chat, 'HTTP 403' );
+$_POST['kind'] = 'ban';
+$_POST['target'] = 'author';
+$saved_restriction = $GLOBALS['wpdb']->rows[1][20];
+unset( $GLOBALS['wpdb']->rows[1][20] );
+$GLOBALS['user'] = 20;
+$_POST['target'] = 'ip';
+request_sanction( $chat, 'HTTP 400' );
+$GLOBALS['user'] = 30;
+$GLOBALS['wpdb']->rows[1][20] = $saved_restriction;
+$_POST['target'] = 'author';
+$sanction_request = $_POST;
+$_POST['function'] = 'chat_session_allow_target';
+$_POST['target'] = 'account';
+request_sanction( $chat, 'HTTP 403' );
+$GLOBALS['admin'] = true;
+request_sanction( $chat, 'success' );
+check_sanction( $GLOBALS['saved_options']['psource-chat-global']['allowed_user_ids'] === array( 20 ), 'Only an administrator can add the message author to the account allowlist.' );
+request_sanction( $chat, 'success' );
+check_sanction( $GLOBALS['saved_options']['psource-chat-global']['allowed_user_ids'] === array( 20 ), 'Adding the same account twice must not duplicate it.' );
+$_POST['target'] = 'ip';
+request_sanction( $chat, 'success' );
+check_sanction( $GLOBALS['saved_options']['psource-chat-global']['allowed_ip_addresses'] === array( '192.0.2.9' ), 'The IP allowlist must use the verified address from the message.' );
+$_POST['nonce'] = 'invalid';
+request_sanction( $chat, 'HTTP 200' );
+$_POST['nonce'] = 'valid';
+$_SERVER['REMOTE_ADDR'] = '192.0.2.9';
+request_sanction( $chat, 'HTTP 403' );
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+$_POST['message_id'] = '999';
+request_sanction( $chat, 'HTTP 400' );
+$_POST['function'] = 'chat_session_delete_account_link';
+$_POST['message_id'] = '7';
+$GLOBALS['allowed_user_ids'] = array( 20 );
+request_sanction( $chat, 'HTTP 403' );
+$GLOBALS['allowed_user_ids'] = array();
+request_sanction( $chat, 'success' );
+check_sanction( strpos( $GLOBALS['json_data']['url'], 'users.php?action=delete&user=20&_wpnonce=bulk-users' ) !== false, 'The account action must lead to the core confirmation for the message author.' );
+$GLOBALS['admin'] = false;
+request_sanction( $chat, 'HTTP 403' );
+$_POST = $sanction_request;
 $_POST['minutes'] = '0';
 request_sanction( $chat, 'success' );
 check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] === 0, 'A permanent ban can be created through the moderation endpoint.' );
@@ -189,6 +246,17 @@ $GLOBALS['user'] = 30;
 check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 30, 'mute', 5, false, '' ) ), 'Self-sanctions must be rejected.' );
 check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 20, 'mute', 0, false, '' ) ), 'A mute cannot use the permanent-ban duration.' );
 check_sanction( PSource_Chat_Sanctions::save( 20, 'ban', 0, false, '' ) === true && PSource_Chat_Sanctions::active( 20 )['expires_at'] === 0, 'A permanent account ban remains active without expiry.' );
+$GLOBALS['allowed_user_ids'] = array( 20 );
+check_sanction( PSource_Chat_Sanctions::active( 20 ) === null, 'Allowed accounts bypass active account sanctions.' );
+check_sanction( is_wp_error( PSource_Chat_Sanctions::save( 20, 'ban', 0, false, '' ) ), 'Allowed accounts cannot be sanctioned.' );
+$_SERVER['REMOTE_ADDR'] = '192.0.2.9';
+$GLOBALS['wpdb']->ip_rows[1]['192.0.2.9'] = array( 'kind' => 'ban', 'read_denied' => 1, 'expires_at' => time() + 300 );
+$GLOBALS['user'] = 20;
+check_sanction( PSource_Chat_Sanctions::current_user_cannot_write(), 'Account exemptions must not bypass IP restrictions.' );
+$GLOBALS['user'] = 30;
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+$GLOBALS['allowed_user_ids'] = array();
+check_sanction( PSource_Chat_Sanctions::active( 20 )['expires_at'] === 0, 'Removing an exemption restores an existing ban.' );
 check_sanction( PSource_Chat_Sanctions::save_ip( '192.0.2.9', 'ban', 0, false, '' ) === true, 'A permanent guest IP ban can be stored.' );
 $_SERVER['REMOTE_ADDR'] = '192.0.2.9';
 check_sanction( PSource_Chat_Sanctions::active_ip()['expires_at'] === 0, 'A permanent IP ban remains active without expiry.' );
@@ -196,11 +264,19 @@ $_SERVER['REMOTE_ADDR'] = '192.0.2.30';
 check_sanction( PSource_Chat_Sanctions::save( 20, 'mute', 5, true, '' ) === true, 'A mute can be stored.' );
 $GLOBALS['user'] = 20;
 check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && psource_chat_session_access( $session ), 'A mute blocks writes but not reads.' );
+$chat->_chat_plugin_settings['options_version'] = 'test';
+$_POST = array( 'psource_chat_settings_save_wpnonce' => 'valid', 'chat' => array( 'section' => 'global', 'allowed_user_ids' => "20\n30\n20\n" ) );
+$chat->process_panel_actions();
+check_sanction( $chat->_chat_options['global']['allowed_user_ids'] === array( 20, 30 ), 'Account exceptions are validated, deduplicated and saved as IDs.' );
+$_POST['chat']['allowed_user_ids'] = "20\n999";
+$chat->process_panel_actions();
+check_sanction( $chat->_admin_notice_messages_key === 'invalid-allowed-users' && $chat->_chat_options['global']['allowed_user_ids'] === array( 20, 30 ), 'An invalid account rejects the entire settings update.' );
 $GLOBALS['wpdb']->fail = true;
 check_sanction( PSource_Chat_Sanctions::current_user_cannot_write() && ! psource_chat_session_access( $session ), 'Database errors must fail closed.' );
 $GLOBALS['wpdb']->fail = false;
 $GLOBALS['wpdb']->last_error = '';
 $GLOBALS['user'] = 30;
+$_POST = $public_request;
 $_POST['nonce'] = 'invalid';
 request_sanction( $chat, 'HTTP 200' );
 $_POST['nonce'] = 'valid';

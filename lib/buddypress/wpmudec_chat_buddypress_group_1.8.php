@@ -178,13 +178,22 @@ class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
 	}
 
 	function settings_screen_save( $group_id = null ) {
-		global $bp, $wpdb;
+		global $bp, $wpdb, $psource_chat;
 
 		if ( ( ! isset( $_POST['psource_chat_settings_save_wpnonce'] ) )
 		     || ( ! wp_verify_nonce( $_POST['psource_chat_settings_save_wpnonce'], 'psource_chat_settings_save' ) )
 		) {
 			echo "HERE failed #1<br />";
 
+			return false;
+		}
+
+		if ( isset( $_POST['chat']['mobile_toolbar_height'] ) && ! PSOURCE_Chat::valid_mobile_toolbar_height( $_POST['chat']['mobile_toolbar_height'] ) ) {
+			bp_core_add_message( __( 'Die Höhe der mobilen Werkzeugleiste muss zwischen 25 und 64 Pixeln liegen.', 'psource-chat' ), 'error' );
+			return false;
+		}
+		if ( isset( $_POST['chat']['mobile_styles'] ) && ! PSource_Chat_Mobile_Styles::valid( $_POST['chat']['mobile_styles'], $psource_chat->_chat_options_defaults['fonts_list'] ) ) {
+			bp_core_add_message( __( 'Die mobilen Styles sind ungültig. Die Einstellungen wurden nicht gespeichert.', 'psource-chat' ), 'error' );
 			return false;
 		}
 
@@ -221,6 +230,13 @@ class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
 				$success = $chat_section = false;
 
 				$chat_settings = $_POST['chat'];
+				if ( isset( $chat_settings['users_list_context_actions'] ) ) {
+					if ( ! is_array( $chat_settings['users_list_context_actions'] ) ) {
+						bp_core_add_message( __( 'Die Einstellungen für das Teilnehmermenü sind ungültig.', 'psource-chat' ), 'error' );
+						return false;
+					}
+					$chat_settings['users_list_context_actions'] = PSOURCE_Chat::sanitize_user_list_context_actions( $chat_settings['users_list_context_actions'] );
+				}
 
 				if ( isset( $chat_settings['section'] ) ) {
 					$chat_section = $chat_settings['section'];
