@@ -53,6 +53,7 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 * Darstellung: Flexibles Teilnehmermenü innerhalb der Chatbox mit kompakter Statusauswahl; globale und individuelle Einstellungen für Teilnehmerleiste, Chatbereiche, Menüs, Emoji-Auswahl und Medien; Darstellung und Mobile-Styles nach Bereichen gegliedert, Farbwähler mit Deckkraft
 * Mobile-Styles: Individuelle Einstellungen im Chat-Einfügedialog überschreiben die Vorgaben für Seiten- und Beitragschats; leere Felder erben die Vorgaben
 * Nachrichteneingabe: Senden-Icon optional innerhalb des Eingabefelds positionieren
+* Kompatibilität: Veraltete dynamische Gruppenchat-Eigenschaft und PHP-8.5-Hinweise in Tests bereinigt
 * Fix: PHP-Warnungen beim versteckten Moderationsmenü und irreführende Metadaten-Speicherfehler bei unveränderten Werten behoben
 * Fix: Einheitliche aktuelle Profilbilder für Mitglieder in Nachrichten, Teilnehmerlisten und Einladungen; PS Community hat Vorrang
 

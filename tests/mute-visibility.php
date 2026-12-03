@@ -44,7 +44,6 @@ function check_visibility( $condition, $message ) {
 }
 function new_visibility_request() {
 	$cache = new ReflectionProperty( 'PSource_Chat_Sanctions', 'hidden_targets_cache' );
-	$cache->setAccessible( true );
 	$cache->setValue( null, array() );
 }
 

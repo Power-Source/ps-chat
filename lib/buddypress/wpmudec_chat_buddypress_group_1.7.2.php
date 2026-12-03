@@ -1,5 +1,6 @@
 <?php
 class PSOURCE_Chat_BuddyPress extends BP_Group_Extension {
+    public $settings_slug;
 
     function __construct() {
 		global $bp, $psource_chat;

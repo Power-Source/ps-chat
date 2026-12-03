@@ -93,7 +93,9 @@ class Sanction_Test_DB {
 	}
 }
 class Sanction_Test_Chat extends PSOURCE_Chat {
-	public function __construct() {}
+	public function __construct() {
+		$this->_chat_options_defaults['fonts_list'] = array();
+	}
 	public function chat_private_invite_get_participant( $chat_id, $user_id ) { return $GLOBALS['participant']; }
 	public function get_option( $key, $section = 'page' ) {
 		if ( $key === 'moderator_roles' ) return $GLOBALS['site_moderator_roles'];
@@ -241,7 +243,6 @@ $original_post = $_POST;
 $_POST = array( 'function' => 'chat_messages_update', 'nonce' => 'valid' );
 request_sanction( $chat, 'HTTP 403' );
 $validate = new ReflectionMethod( 'PSource_Chat_AJAX', 'validate_session' );
-$validate->setAccessible( true );
 check_sanction( ! $validate->invoke( null, 'room' ), 'A read ban must reject modern and lightweight polling before cache access.' );
 $_POST = $original_post;
 $GLOBALS['blog'] = 2;

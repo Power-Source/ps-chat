@@ -34,7 +34,6 @@ $GLOBALS['visibility'] = 'first';
 $GLOBALS['psource_chat'] = new Poll_Test_Chat();
 $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
 $poll = new ReflectionMethod( 'PSource_Chat_AJAX', 'get_messages_optimized' );
-$poll->setAccessible( true );
 $GLOBALS['psource_chat']->identity = 'first';
 $poll->invoke( null, 'room', 0 );
 $GLOBALS['psource_chat']->identity = 'second';

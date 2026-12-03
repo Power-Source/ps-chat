@@ -171,7 +171,6 @@ $GLOBALS['password_required'] = true;
 check_report( ! PSource_Chat_Reports::can_report( $page ), 'A password-protected post requires the correct password.' );
 $GLOBALS['password_required'] = false;
 $context_method = new ReflectionMethod( 'PSource_Chat_Reports', 'context' );
-$context_method->setAccessible( true );
 $GLOBALS['hidden_targets']['ids'] = array( 7 );
 check_report( is_wp_error( $context_method->invoke( null, $session, 7 ) ), 'A hidden message must not be reportable.' );
 $GLOBALS['hidden_targets']['ids'] = array( 100, 200 );
@@ -194,7 +193,6 @@ check_report( count( $GLOBALS['report_meta']['rows'] ) === 41 && strpos( implode
 check_report( strpos( $GLOBALS['reply_args']['message'], 'psource-chat-report-action' ) !== false, 'The internal note links to moderation.' );
 check_report( $GLOBALS['report_meta']['author_id'] === 200 && $GLOBALS['report_meta']['reporter_id'] === 100, 'The protected context links both accounts.' );
 $authorized = new ReflectionMethod( 'PSource_Chat_Reports', 'authorized_report' );
-$authorized->setAccessible( true );
 check_report( $authorized->invoke( null, 77 ) !== false && $authorized->invoke( null, 77, true ) === false, 'Support staff may view the context but need site moderation rights to act.' );
 $GLOBALS['site_moderator'] = true;
 check_report( $authorized->invoke( null, 77, true ) !== false, 'A site moderator with support permission may act.' );

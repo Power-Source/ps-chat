@@ -18,7 +18,9 @@ function is_network_admin() { return false; }
 function bp_get_group_permalink( $group ) { return '/group/'; }
 function bp_core_redirect( $url ) {}
 class WP_Widget {}
-class BP_Group_Extension {}
+class BP_Group_Extension {
+	public $slug;
+}
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
 require dirname( __DIR__ ) . '/lib/psource_chat_widget.php';
 
