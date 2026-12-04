@@ -1,10 +1,10 @@
 <?php
 /*
 Plugin Name: PS Chat
-Plugin URI: https://psource.eimen.net/wiki/ps-chat-dokumentation/
+Plugin URI: https://psource.eimen.net/psource/ps-chat/
 Description: Selbstgehosteter Chat für Beiträge, Seiten, Widgets und die Website-Ecke mit Gruppen- und privaten Chats. Optionale Browser-Benachrichtigungen nutzen Push-Dienste der Browserhersteller.
 Author: PSOURCE
-Version: 1.1.8
+Version: 1.1.9
 Requires PHP: 8.2
 Author URI: https://psource.eimen.net/
 Text Domain: psource-chat

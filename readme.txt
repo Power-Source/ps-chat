@@ -3,9 +3,9 @@ Contributors: DerNerd (PSOURCE)
 Tags: multisite, chat, community, messenger, support
 Requires at least: 5.0
 Requires CP: 2.7
-Tested up to: 7.1.0
+Tested up to: 7.1.4
 ClassicPress: 2.7.4
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 Requires PHP: 8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
