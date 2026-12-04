@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../js/psource-chat-admin-fa
 const start = source.indexOf('\tfunction parseColor');
 const end = source.indexOf('\n\tfunction initializeColorPickers', start);
 assert(start >= 0 && end > start);
-const colors = vm.runInNewContext('(function () {' + source.slice(start, end) + '; return {parseColor, formatColor}; })()', {});
+const colors = vm.runInNewContext('(function () {' + source.slice(start, end) + '; return {parseColor, formatColor, computedColor}; })()', {});
 assert.strictEqual(colors.parseColor('#abc').color, '#aabbcc');
 assert.strictEqual(colors.parseColor('#12345680').alpha, 128);
 assert.strictEqual(colors.parseColor('#123456').alpha, 255);
@@ -17,4 +17,8 @@ assert.strictEqual(colors.parseColor('#123456;display:none'), null);
 assert.strictEqual(colors.formatColor('#123456', 0), '#12345600');
 assert.strictEqual(colors.formatColor('#123456', 128), '#12345680');
 assert.strictEqual(colors.formatColor('#123456', 255), '#123456');
+assert.strictEqual(colors.computedColor('rgb(248, 249, 250)'), '#f8f9fa');
+assert.strictEqual(colors.computedColor('rgba(18, 52, 86, 0.502)'), '#12345680');
+assert.strictEqual(colors.computedColor('rgba(0, 0, 0, 0)'), '#00000000');
+assert.strictEqual(colors.computedColor('color(srgb 1 0 0)'), null);
 console.log('UI color picker client checks passed.');

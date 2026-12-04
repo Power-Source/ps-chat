@@ -6,12 +6,17 @@ function esc_html__( $text, $domain = '' ) { return $text; }
 function esc_html_e( $text, $domain = '' ) { echo htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_html( $text ) { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $text ) { return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
+function wp_json_encode( $value ) { return json_encode( $value ); }
+function plugins_url( $path, $plugin ) { return 'https://example.test/ps-chat/' . $path; }
+function add_query_arg( $key, $value, $url ) { return $url . '?' . $key . '=' . $value; }
 function selected( $value, $expected ) { if ( $value === $expected ) { echo 'selected="selected"'; } }
 function add_action() {}
+function apply_filters( $name, $value ) { return $value; }
 function is_network_admin() { return false; }
 function wp_die( $message, $title = '', $args = array() ) { throw new RuntimeException( $message ); }
 class WP_Widget {}
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
+require dirname( __DIR__ ) . '/includes/class-psource-chat-emoji.php';
 require dirname( __DIR__ ) . '/lib/psource_chat_widget.php';
 
 function check_ui( $condition, $message ) {
@@ -102,6 +107,25 @@ check_ui( ! PSource_Chat_UI_Styles::valid( array( 'ui_list_gap' => '1px;display:
 check_ui( ! PSource_Chat_UI_Styles::valid( array( 'ui_list_gap' => '201px' ), $fonts ), 'Oversized spacing must be rejected.' );
 $inherited = PSource_Chat_UI_Styles::inherit( array( 'ui_participant_background' => '', 'ui_list_gap' => '0' ), array( 'ui_participant_background' => '#abc', 'ui_list_gap' => '4px' ) );
 check_ui( $inherited['ui_participant_background'] === '#abc' && $inherited['ui_list_gap'] === '0', 'Global styles must be inherited only when no chat override is set.' );
+$color_defaults = PSource_Chat_UI_Styles::inherited_colors(
+	array( 'ui_header_background' => '#12345680', 'ui_menu_color' => '#abc', 'ui_list_background' => '' ),
+	array( 'box_border_color' => '#ffffff', 'users_list_background_color' => '#456789', 'users_list_header_color' => 'invalid' )
+);
+check_ui( $color_defaults['ui_header_background'] === '#12345680' && $color_defaults['ui_list_background'] === '#456789' && $color_defaults['ui_menu_color'] === '#abc', 'Inherited color hints must follow global and legacy chat precedence.' );
+check_ui( ! isset( $color_defaults['ui_list_header_color'] ), 'Invalid inherited colors must not be displayed.' );
+ob_start();
+PSource_Chat_UI_Styles::render_fields( array(), $fonts, 'chat', 'chat_', true, $color_defaults );
+$inherited_fields = ob_get_clean();
+check_ui( strpos( $inherited_fields, 'name="chat[ui_header_background]" value="" placeholder="#ffffff" data-inherited-color="#12345680"' ) !== false, 'An inherited color must not become a saved override.' );
+$widget_defaults = PSource_Chat_UI_Styles::inherit( array( 'ui_menu_color' => '#abcdef' ), array( 'ui_menu_color' => '#123456' ) );
+check_ui( PSource_Chat_UI_Styles::inherited_colors( $widget_defaults, array() )['ui_menu_color'] === '#abcdef', 'Widget chat colors must take precedence over global colors.' );
+$preview = PSource_Chat_UI_Styles::color_preview( array( 'ui_menu_color' => '#abc' ), $fonts, array( 'box_text_color' => '#123456', 'box_background_color' => 'bad;}' ), 'site' );
+check_ui( $preview['colors']['box_text_color'] === '#123456' && ! isset( $preview['colors']['box_background_color'] ), 'Preview settings must only include valid chat colors.' );
+check_ui( strpos( $preview['styles'], '#psource-chat-color-preview ul.psource-chat-actions-menu' ) !== false && strpos( $preview['styles'], 'color:#abc !important' ) !== false, 'Preview must use the actual scoped UI style rules.' );
+ob_start();
+PSource_Chat_UI_Styles::render_fields( array(), $fonts, 'chat', 'chat_', true, array(), $preview );
+$preview_fields = ob_get_clean();
+check_ui( strpos( $preview_fields, 'data-color-preview=' ) !== false && strpos( $preview_fields, 'data-preview-key="ui_message_background" data-preview-selector=".psource-chat-row-content p.psource-chat-message" data-preview-property="background-color"' ) !== false, 'Chat color previews must provide their source CSS selectors without saving overrides.' );
 
 $psource_chat = new class extends PSOURCE_Chat {
 	public function __construct() { $this->_chat_options_defaults['fonts_list'] = array( 'Arial' => 'Arial, sans-serif' ); }

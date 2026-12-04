@@ -16,7 +16,7 @@ function get_current_blog_id() { return $GLOBALS['blog']; }
 function get_current_user_id() { return $GLOBALS['user']; }
 function is_user_logged_in() { return $GLOBALS['user'] > 0; }
 function current_user_can( $capability ) { return $GLOBALS['admin']; }
-function get_userdata( $user_id ) { return $user_id === 20 || $user_id === 30 ? (object) array( 'ID' => $user_id ) : false; }
+function get_userdata( $user_id ) { return $user_id === 20 || $user_id === 30 ? (object) array( 'ID' => $user_id, 'display_name' => 'Test ' . $user_id ) : false; }
 function wp_get_current_user() { return (object) array( 'roles' => $GLOBALS['roles'] ); }
 function psource_chat_is_moderator( $session ) { return $GLOBALS['moderator']; }
 function psource_chat_session_access( $session ) { return PSource_Chat_Sanctions::filter_session_access( true, $session ); }
@@ -36,6 +36,21 @@ function get_transient( $key ) { return isset( $GLOBALS['sessions'][ $key ] ) ? 
 function wp_send_json( $data, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
 function wp_send_json_error( $data = null, $status = 200 ) { throw new RuntimeException( 'HTTP ' . $status ); }
 function wp_send_json_success( $data = null ) { $GLOBALS['json_data'] = $data; throw new RuntimeException( 'success' ); }
+function esc_html__( $text, $domain = '' ) { return $text; }
+function esc_html( $text ) { return $text; }
+function esc_attr( $text ) { return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' ); }
+function esc_url( $text ) { return esc_attr( $text ); }
+function esc_html_e( $text, $domain = '' ) { echo esc_html( $text ); }
+function esc_attr_e( $text, $domain = '' ) { echo esc_attr( $text ); }
+function selected( $value, $expected ) { if ( $value === $expected ) echo 'selected'; }
+function wp_nonce_field( $action ) { echo '<input type="hidden" name="_wpnonce" value="valid">'; }
+function submit_button( $text, $type = 'primary' ) { echo '<button>' . esc_html( $text ) . '</button>'; }
+function wp_date( $format, $time ) { return (string) $time; }
+function check_admin_referer( $action ) {
+	if ( ! isset( $_POST['_wpnonce'] ) || $_POST['_wpnonce'] !== 'valid' ) throw new RuntimeException( 'nonce' );
+}
+function wp_die( $message, $title = '', $args = array() ) { throw new RuntimeException( 'HTTP ' . ( isset( $args['response'] ) ? $args['response'] : 500 ) ); }
+function wp_safe_redirect( $url ) { throw new RuntimeException( 'redirect' ); }
 
 require dirname( __DIR__ ) . '/includes/class-psource-chat-sanctions.php';
 require dirname( __DIR__ ) . '/includes/class-psource-chat.php';
@@ -49,7 +64,9 @@ class Sanction_Test_DB {
 	public $ip_rows = array();
 	public $args;
 	public $fail = false;
+	public $render_rows = array();
 	public function prepare( $query, ...$args ) { $this->args = $args; return $query; }
+	public function get_results( $query ) { return $this->render_rows; }
 	public function query( $query ) {
 		if ( $this->fail ) { $this->last_error = 'test failure'; return false; }
 		if ( strpos( $query, '(blog_id,user_id,ip_address,kind' ) !== false ) {
@@ -63,6 +80,14 @@ class Sanction_Test_DB {
 	}
 	public function get_row( $query, $format ) {
 		if ( $this->fail ) { $this->last_error = 'test failure'; return null; }
+		if ( strpos( $query, 'SELECT expires_at FROM' ) !== false ) {
+			if ( strpos( $query, 'user_id=0 AND ip_address=' ) !== false ) {
+				list( $blog, $ip ) = $this->args;
+				return isset( $this->ip_rows[$blog][$ip] ) ? $this->ip_rows[$blog][$ip] : null;
+			}
+			list( $blog, $user ) = $this->args;
+			return isset( $this->rows[$blog][$user] ) ? $this->rows[$blog][$user] : null;
+		}
 		check_sanction( strpos( $query, 'expires_at=0 OR expires_at>%d' ) !== false, 'Restriction lookups must include permanent bans.' );
 		if ( strpos( $query, 'user_id=0 AND ip_address=' ) !== false ) {
 			list( $blog, $ip, $now ) = $this->args;
@@ -110,6 +135,14 @@ function check_sanction( $condition, $message ) {
 function request_sanction( $chat, $expected ) {
 	try {
 		$chat->process_chat_actions();
+		throw new RuntimeException( 'No response' );
+	} catch ( RuntimeException $error ) {
+		check_sanction( $error->getMessage() === $expected, 'Expected ' . $expected . ', got ' . $error->getMessage() );
+	}
+}
+function request_sanction_edit( $expected ) {
+	try {
+		PSource_Chat_Sanctions::edit_from_admin();
 		throw new RuntimeException( 'No response' );
 	} catch ( RuntimeException $error ) {
 		check_sanction( $error->getMessage() === $expected, 'Expected ' . $expected . ', got ' . $error->getMessage() );
@@ -302,5 +335,72 @@ request_sanction( $chat, 'HTTP 400' );
 $_POST['message_id'] = '7';
 $_POST['chat_id'] = 'other';
 request_sanction( $chat, 'HTTP 403' );
+
+$GLOBALS['admin'] = true;
+$expiry = time() + 321;
+$GLOBALS['wpdb']->rows[1][20] = array( 'kind' => 'ban', 'read_denied' => 1, 'expires_at' => $expiry );
+$_POST = array( '_wpnonce' => 'valid', 'target' => 'user', 'user_id' => '20', 'kind' => 'mute', 'duration_mode' => 'keep', 'reason' => 'changed' );
+request_sanction_edit( 'redirect' );
+check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] === $expiry && $GLOBALS['wpdb']->rows[1][20]['read_denied'] === 0, 'Editing preserves the precise expiry and a mute cannot deny reads.' );
+$_POST['duration_mode'] = 'custom';
+$_POST['minutes'] = '15';
+$before = time();
+request_sanction_edit( 'redirect' );
+check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] >= $before + 900 && $GLOBALS['wpdb']->rows[1][20]['expires_at'] <= time() + 900, 'A new duration starts at the time of editing.' );
+$_POST['kind'] = 'ban';
+$_POST['duration_mode'] = 'permanent';
+request_sanction_edit( 'redirect' );
+check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] === 0, 'An edited ban can be made permanent.' );
+$_POST['kind'] = 'mute';
+request_sanction_edit( 'HTTP 400' );
+$_POST['duration_mode'] = 'keep';
+request_sanction_edit( 'HTTP 400' );
+check_sanction( $GLOBALS['wpdb']->rows[1][20]['expires_at'] === 0 && $GLOBALS['wpdb']->rows[1][20]['kind'] === 'ban', 'A permanent ban cannot become a permanent mute.' );
+$_POST['duration_mode'] = 'custom';
+$_POST['minutes'] = '0';
+request_sanction_edit( 'HTTP 400' );
+$_POST['minutes'] = '10';
+$GLOBALS['allowed_user_ids'] = array( 20 );
+request_sanction_edit( 'HTTP 400' );
+$GLOBALS['allowed_user_ids'] = array();
+$GLOBALS['blog'] = 2;
+request_sanction_edit( 'HTTP 404' );
+$GLOBALS['blog'] = 1;
+$_POST['user_id'] = '999';
+request_sanction_edit( 'HTTP 404' );
+$_POST['user_id'] = '20';
+$GLOBALS['admin'] = false;
+request_sanction_edit( 'HTTP 403' );
+$GLOBALS['admin'] = true;
+$_POST['_wpnonce'] = 'invalid';
+request_sanction_edit( 'nonce' );
+$_POST = array( '_wpnonce' => 'valid', 'target' => 'ip', 'ip_address' => '192.0.2.9', 'kind' => 'ban', 'duration_mode' => 'keep', 'read_denied' => '1' );
+$expired = time() - 42;
+$GLOBALS['wpdb']->ip_rows[1]['192.0.2.9']['expires_at'] = $expired;
+request_sanction_edit( 'redirect' );
+check_sanction( $GLOBALS['wpdb']->ip_rows[1]['192.0.2.9']['expires_at'] === $expired, 'Editing an expired IP entry does not reactivate it.' );
+$GLOBALS['allowed_ip_addresses'] = array( '192.0.2.9' );
+request_sanction_edit( 'HTTP 400' );
+$GLOBALS['allowed_ip_addresses'] = array();
+$_SERVER['REMOTE_ADDR'] = '192.0.2.9';
+request_sanction_edit( 'HTTP 400' );
+$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+$_POST['ip_address'] = '192.0.2.8';
+request_sanction_edit( 'HTTP 404' );
+
+$GLOBALS['wpdb']->render_rows = array(
+	(object) array( 'user_id' => 20, 'ip_address' => '', 'kind' => 'ban', 'read_denied' => 1, 'expires_at' => 0, 'reason' => "Erste Zeile\nZweite Zeile" ),
+	(object) array( 'user_id' => 0, 'ip_address' => '192.0.2.9', 'kind' => 'mute', 'read_denied' => 0, 'expires_at' => time() + 300, 'reason' => '' ),
+	(object) array( 'user_id' => 99, 'ip_address' => '', 'kind' => 'ban', 'read_denied' => 0, 'expires_at' => time() - 300, 'reason' => '' ),
+);
+ob_start();
+PSource_Chat_Sanctions::admin_page();
+$html = ob_get_clean();
+foreach ( array( 'active' => 2, 'mute' => 1, 'ban' => 1, 'expired' => 1 ) as $filter => $count ) {
+	check_sanction( preg_match( '/data-sanction-filter="' . $filter . '"[^>]*>.*?<strong>' . $count . '<\/strong>/s', $html ) === 1, 'Statistics must count ' . $filter . ' entries correctly.' );
+}
+check_sanction( substr_count( $html, 'data-sanction-edit ' ) === 2, 'Deleted accounts cannot be edited.' );
+check_sanction( substr_count( $html, 'data-sanction-remove ' ) === 3, 'All entries, including deleted accounts, can be removed.' );
+check_sanction( strpos( $html, 'data-reason="Erste Zeile&#10;Zweite Zeile"' ) !== false, 'Multiline reasons must retain their line breaks in the editor.' );
 
 echo "Sanction checks passed.\n";

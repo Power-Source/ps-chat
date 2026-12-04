@@ -436,6 +436,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Messages_Table' ) ) {
 			extract( $this->_args );
 			$this->display_tablenav( 'top' );
 			?>
+			<div class="psource-session-logs-table-wrap">
 			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>" cellspacing="0">
 				<thead>
 				<tr>
@@ -453,6 +454,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Messages_Table' ) ) {
 				</tr>
 				</tfoot>
 			</table>
+			</div>
 			<?php
 			$this->display_tablenav( 'bottom' );
 		}

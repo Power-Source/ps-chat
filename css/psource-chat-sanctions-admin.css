@@ -1,0 +1,233 @@
+.psource-sanctions-admin {
+	max-width: 1500px;
+}
+
+.psource-sanctions-intro {
+	color: #50575e;
+}
+
+.psource-sanctions-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 12px;
+	margin: 20px 0 14px;
+}
+
+.psource-sanctions-stat {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 18px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	color: #50575e;
+	text-decoration: none;
+}
+
+.psource-sanctions-stat:hover,
+.psource-sanctions-stat[aria-current="true"] {
+	border-color: #2271b1;
+	color: #135e96;
+}
+
+.psource-sanctions-stat strong {
+	font-size: 28px;
+	line-height: 1;
+	color: #1d2327;
+}
+
+.psource-sanctions-toolbar,
+.psource-sanctions-actions,
+.psource-sanctions-dialog-actions,
+.psource-sanctions-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.psource-sanctions-toolbar {
+	margin-bottom: 16px;
+}
+
+.psource-sanctions-panel {
+	margin: 0 0 16px;
+	padding: 18px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.psource-sanctions-panel summary {
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.psource-sanctions-form {
+	display: grid;
+	gap: 14px;
+	max-width: 600px;
+	margin-top: 16px;
+}
+
+.psource-sanctions-form label:not(.psource-sanctions-check) {
+	display: grid;
+	gap: 5px;
+	font-weight: 600;
+}
+
+.psource-sanctions-form input[type="number"],
+.psource-sanctions-form select,
+.psource-sanctions-form textarea {
+	width: 100%;
+	max-width: 100%;
+	font-weight: normal;
+}
+
+.psource-sanctions-form .submit {
+	margin: 0;
+	padding: 0;
+}
+
+.psource-sanctions-list-header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: end;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+
+.psource-sanctions-list-header h2 {
+	margin: 0 0 6px;
+}
+
+.psource-sanctions-search label {
+	display: block;
+	margin-bottom: 4px;
+}
+
+.psource-sanctions-filters {
+	margin-bottom: 12px;
+}
+
+.psource-sanctions-filters [aria-pressed="true"] {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+}
+
+.psource-sanctions-table-wrap {
+	overflow-x: auto;
+}
+
+.psource-sanctions-table-wrap table {
+	min-width: 750px;
+}
+
+.psource-sanctions-table-wrap td {
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+}
+
+.psource-sanctions-badge {
+	display: inline-block;
+	padding: 3px 8px;
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.psource-sanctions-badge.is-ban {
+	background: #fce8e8;
+	color: #8a2424;
+}
+
+.psource-sanctions-badge.is-mute {
+	background: #fff3cd;
+	color: #614500;
+}
+
+.psource-sanctions-badge.is-expired {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.psource-sanctions-expired {
+	display: block;
+	margin-top: 4px;
+	color: #646970;
+	font-size: 12px;
+}
+
+.psource-sanctions-empty,
+.psource-sanctions-no-results {
+	padding: 22px !important;
+	color: #50575e;
+	text-align: center;
+}
+
+.psource-sanctions-dialog {
+	box-sizing: border-box;
+	width: min(520px, calc(100% - 32px));
+	max-width: 520px;
+	max-height: calc(100vh - 32px);
+	padding: 24px;
+	border: 0;
+	border-radius: 8px;
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+	overflow-y: auto;
+}
+
+.psource-sanctions-dialog:not([open]) {
+	display: none;
+}
+
+.psource-sanctions-dialog::backdrop {
+	background: rgba(0, 0, 0, .5);
+}
+
+.psource-sanctions-dialog.is-fallback {
+	position: fixed;
+	z-index: 100100;
+	top: 50%;
+	left: 50%;
+	margin: 0;
+	transform: translate(-50%, -50%);
+	box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .5);
+}
+
+.psource-sanctions-dialog h2 {
+	margin: 0;
+}
+
+.psource-sanctions-dialog-target {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.psource-sanctions-dialog-actions {
+	justify-content: flex-end;
+	margin-top: 8px;
+}
+
+.psource-sanctions-admin [hidden] {
+	display: none !important;
+}
+
+@media (max-width: 600px) {
+	.psource-sanctions-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.psource-sanctions-panel {
+		padding: 14px;
+	}
+
+	.psource-sanctions-search,
+	.psource-sanctions-search input {
+		width: 100%;
+	}
+}

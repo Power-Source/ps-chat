@@ -137,12 +137,16 @@ if (!class_exists('PSOURCEChatWidget')) {
 				</select> <input id="<?php echo $this->get_field_id( 'row_time_format' ); ?>" type="text" style="width:100px;" name="<?php echo $this->get_field_name( 'row_time_format'); ?>" value="<?php echo $instance['row_time_format']; ?>"/>
 			</p>
 			<?php
+			$widget_values = isset( $psource_chat->_chat_options['widget'] ) ? $psource_chat->_chat_options['widget'] : array();
+			$global_values = isset( $psource_chat->_chat_options['global'] ) ? $psource_chat->_chat_options['global'] : array();
 			PSource_Chat_UI_Styles::render_fields(
 				$instance,
 				$psource_chat->_chat_options_defaults['fonts_list'],
 				$this->get_field_name( 'ui' ),
 				$this->get_field_id( 'ui_' ),
-				false
+				false,
+				PSource_Chat_UI_Styles::inherited_colors( PSource_Chat_UI_Styles::inherit( $widget_values, $global_values ), array_merge( $widget_values, $instance ) ),
+				PSource_Chat_UI_Styles::color_preview( PSource_Chat_UI_Styles::inherit( array_merge( $widget_values, $instance ), $global_values ), $psource_chat->_chat_options_defaults['fonts_list'], array_merge( $widget_values, $instance ), 'widget' )
 			);
 			PSource_Chat_Mobile_Styles::render_fields(
 				$this->get_field_name( 'mobile_styles' ),

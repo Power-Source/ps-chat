@@ -218,9 +218,10 @@ function psource_chat_form_section_session_messages( $form_section = "page" ) {
 			</td>
 			<td class="chat-value-column">
 				<select id="chat_session_status_auto_close" name="chat[session_status_auto_close]" >
-					<option value="yes" <?php print ($psource_chat->get_option('session_status_auto_close', $form_section) == 'yes')?'selected="selected"':''; ?>><?php _e("JA", 'psource-chat'); ?></option>
 					<option value="no" <?php print ($psource_chat->get_option('session_status_auto_close', $form_section) == 'no')?'selected="selected"':''; ?>><?php _e("NEIN", 'psource-chat'); ?></option>
+					<option value="yes" <?php print ($psource_chat->get_option('session_status_auto_close', $form_section) == 'yes')?'selected="selected"':''; ?>><?php _e("JA", 'psource-chat'); ?></option>
 				</select>
+				<p class="description"><?php esc_html_e( 'Der Chat wird automatisch verfügbar, sobald ein Moderator im Chat aktiv ist. Eine manuelle Schließung bleibt bestehen.', 'psource-chat' ); ?></p>
 
 			</td>
 			<td class="chat-help-column"><?php echo psource_chat_get_help_item('session_status_auto_close', 'tip'); ?></td>
@@ -804,7 +805,19 @@ function psource_chat_form_section_container( $form_section = 'page', $shortcode
 	foreach ( PSource_Chat_UI_Styles::fields() as $key => $field ) {
 		$ui_values[ $key ] = $psource_chat->get_option( $key, $form_section );
 	}
-	PSource_Chat_UI_Styles::render_fields( $ui_values, $psource_chat->_chat_options_defaults['fonts_list'] );
+	$inherited_colors = array();
+	$color_preview = array();
+	if ( ! $shortcode_instance ) {
+		$global_values = isset( $psource_chat->_chat_options['global'] ) ? $psource_chat->_chat_options['global'] : array();
+		$chat_values = array();
+		foreach ( array( 'box_border_color', 'box_text_color', 'users_list_background_color', 'users_list_header_color', 'users_list_name_color', 'users_list_moderator_color' ) as $key ) {
+			$chat_values[ $key ] = $psource_chat->get_option( $key, $form_section );
+		}
+		$inherited_colors = PSource_Chat_UI_Styles::inherited_colors( $global_values, $chat_values );
+		$chat_options = isset( $psource_chat->_chat_options[ $form_section ] ) ? $psource_chat->_chat_options[ $form_section ] : array();
+		$color_preview = PSource_Chat_UI_Styles::color_preview( PSource_Chat_UI_Styles::inherit( $ui_values, $global_values ), $psource_chat->_chat_options_defaults['fonts_list'], $chat_options, $form_section );
+	}
+	PSource_Chat_UI_Styles::render_fields( $ui_values, $psource_chat->_chat_options_defaults['fonts_list'], 'chat', 'chat_', true, $inherited_colors, $color_preview );
 	if ( $shortcode_instance ) {
 		$mobile_title = __( 'Mobile Darstellung dieses Chats', 'psource-chat' );
 	} elseif ( $form_section === 'site' ) {
@@ -1434,9 +1447,17 @@ function psource_chat_form_section_moderator_roles( $form_section = 'page' ) {
 			?>
 			<td class="chat-label-column-wide">
 				<label for="chat_box_input_moderator_hide_label"><?php _e('Nachricht welche Benutzern angezeigt wird, wenn kein Moderator anwesend ist', 'psource-chat'); ?></label><br />
-				<input name="chat[box_input_moderator_hide_label]" id="chat_box_input_moderator_hide_label" style="width: 100%" value="<?php echo $box_input_moderator_hide_label ?>" />
+				<input name="chat[box_input_moderator_hide_label]" id="chat_box_input_moderator_hide_label" style="width: 100%" value="<?php echo esc_attr( $box_input_moderator_hide_label ); ?>" />
 			</td>
 			<td class="chat-help-column"><?php echo psource_chat_get_help_item('box_input_moderator_hide_label', 'tip'); ?></td>
+		</tr>
+		<tr>
+			<td class="chat-label-column-wide">
+				<label for="chat_box_input_moderator_available_label"><?php _e( 'Nachricht, wenn ein Moderator anwesend und der Chat verfügbar ist', 'psource-chat' ); ?></label><br />
+				<input name="chat[box_input_moderator_available_label]" id="chat_box_input_moderator_available_label" style="width: 100%" value="<?php echo esc_attr( $psource_chat->get_option( 'box_input_moderator_available_label', $form_section ) ); ?>" />
+				<p class="description"><?php esc_html_e( 'Wird zusammen mit der Moderator-Verfügbarkeit angezeigt. Leer verwendet den Standardtext.', 'psource-chat' ); ?></p>
+			</td>
+			<td class="chat-help-column"></td>
 		</tr>
 <?php 
 			?>

@@ -31,6 +31,52 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			return array( 'widefat', 'fixed', 'psource-chat-session-logs-table' );
 		}
 
+		function get_page_overview() {
+			$items = is_array( $this->items ) ? $this->items : array();
+			$counts = array( 'total' => count( $items ), 'open' => 0, 'archived' => 0, 'hidden' => 0 );
+			foreach ( $items as $item ) {
+				if ( $item->archived === 'no' ) {
+					++$counts['open'];
+				} elseif ( $item->archived === 'yes' ) {
+					++$counts[ $item->deleted === 'yes' ? 'hidden' : 'archived' ];
+				}
+			}
+			return $counts;
+		}
+
+		/**
+		 * Summarize non-private chats in the same scope as the unfiltered list.
+		 *
+		 * @return array|WP_Error
+		 */
+		function get_chat_groups() {
+			global $wpdb, $blog_id;
+
+			$scope_blog_id = is_multisite() && is_network_admin() ? 0 : $blog_id;
+			$logs = PSOURCE_Chat::tablename( 'log' );
+			$messages = PSOURCE_Chat::tablename( 'message' );
+			$sql = $wpdb->prepare(
+				"SELECT l.chat_id, l.session_type, COUNT(*) AS total,
+				 SUM(l.archived = 'no') AS open_count,
+				 SUM(l.archived = 'no' AND NOT EXISTS (SELECT 1 FROM $messages m WHERE m.log_id = l.id)) AS empty_open_count
+				 FROM $logs l
+				 WHERE l.blog_id = %d AND l.session_type != 'private'
+				 GROUP BY l.chat_id, l.session_type
+				 ORDER BY l.chat_id, l.session_type",
+				$scope_blog_id
+			);
+			$groups = $wpdb->get_results( $sql );
+			if ( $wpdb->last_error || ! is_array( $groups ) ) {
+				error_log( 'PS Chat: session log group lookup failed: ' . $wpdb->last_error );
+				return new WP_Error( 'chat_log_groups_failed', __( 'Die Chat-Gruppierung konnte nicht geladen werden.', 'psource-chat' ) );
+			}
+			return $groups;
+		}
+
+		function no_items() {
+			esc_html_e( 'Keine Sitzungen gefunden. Ändere die Suche oder die Filter, um weitere Protokolle anzuzeigen.', 'psource-chat' );
+		}
+
 		function get_bulk_actions() {
 			global $psource_chat;
 
@@ -62,14 +108,14 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 				$this->filters['status'] = '';
 			}
 
-			if ( ( isset( $_GET['chat_id'] ) ) && ( ! empty( $_GET['chat_id'] ) ) ) {
-				$this->filters['chat_id'] = esc_attr( $_GET['chat_id'] );
+			if ( isset( $_GET['chat_id'] ) && is_string( $_GET['chat_id'] ) && $_GET['chat_id'] !== '' ) {
+				$this->filters['chat_id'] = sanitize_text_field( wp_unslash( $_GET['chat_id'] ) );
 			} else {
 				$this->filters['chat_id'] = '';
 			}
 
-			if ( ( isset( $_GET['session_type'] ) ) && ( ! empty( $_GET['session_type'] ) ) ) {
-				$this->filters['session_type'] = esc_attr( $_GET['session_type'] );
+			if ( isset( $_GET['session_type'] ) && is_string( $_GET['session_type'] ) && $_GET['session_type'] !== '' ) {
+				$this->filters['session_type'] = sanitize_text_field( wp_unslash( $_GET['session_type'] ) );
 			} else {
 				$this->filters['session_type'] = '';
 			}
@@ -122,7 +168,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 				$HAS_FILTERS = false;
 
 				?>
-				<div class="alignleft actions"><?php
+				<div class="alignleft actions psource-session-logs-filters"><?php
 
 				$this->show_filters_chat_status();
 				$this->show_filters_chat_id();
@@ -131,13 +177,14 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 
 				?></div><?php
 				?>
-				<input id="post-query-submit" class="button-secondary" type="submit" value="Filter" name="chat-filter"><?php
+				<input id="post-query-submit" class="button-secondary" type="submit" value="<?php esc_attr_e( 'Filter anwenden', 'psource-chat' ); ?>" name="chat-filter"><?php
 			}
 		}
 
 		function show_filters_chat_status() {
 			global $psource_chat;
 			?>
+			<label class="screen-reader-text" for="status"><?php esc_html_e( 'Status', 'psource-chat' ); ?></label>
 			<select name="status" id="status">
 				<option value=""><?php _e( 'Alle anzeigen', 'psource-chat' ); ?></option>
 				<option <?php if ( 'no' == $this->filters['status'] ) {
@@ -175,6 +222,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 				}
 			}
 			?>
+			<label class="screen-reader-text" for="chat_id"><?php esc_html_e( 'Chat', 'psource-chat' ); ?></label>
 			<select
 				name="chat_id" id="chat_id">
 				<option value=""><?php _e( 'Alle Chats anzeigen', 'psource-chat' ); ?></option>
@@ -185,7 +233,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 						<option <?php if ( $result->chat_id == $this->filters['chat_id'] ) {
 							echo ' selected="selected" ';
 						} ?>
-						value="<?php echo $result->chat_id ?>"><?php echo $result->chat_id; ?></option><?php
+						value="<?php echo esc_attr( $result->chat_id ); ?>"><?php echo esc_html( $result->chat_id ); ?></option><?php
 					}
 				}
 				?>
@@ -214,6 +262,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			$results = $wpdb->get_results( $sql_str );
 
 			?>
+			<label class="screen-reader-text" for="session_type"><?php esc_html_e( 'Chat-Typ', 'psource-chat' ); ?></label>
 			<select
 				name="session_type" id="session_type">
 				<option value=""><?php _e( 'Alle Typen anzeigen', 'psource-chat' ); ?></option>
@@ -225,7 +274,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 							<option <?php if ( $result->session_type == $this->filters['session_type'] ) {
 								echo ' selected="selected" ';
 							} ?>
-							value="<?php echo $result->session_type ?>"><?php echo $result->session_type; ?></option><?php
+							value="<?php echo esc_attr( $result->session_type ); ?>"><?php echo esc_html( $result->session_type ); ?></option><?php
 						}
 					}
 				}
@@ -238,8 +287,12 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			global $psource_chat;
 
 			?>
-			<input type="date" placeholder="<?php _e( 'Anfangsdatum', 'psource-chat' ); ?>" name="start" class="chat-start" value="<?php echo $this->filters['start']; ?>" id="start" />
-			<input type="date" placeholder="<?php _e( 'Enddatum', 'psource-chat' ); ?>" name="end" class="chat-end" value="<?php echo $this->filters['end']; ?>" id="end" />
+			<label class="psource-session-date" for="start"><?php esc_html_e( 'Von', 'psource-chat' ); ?>
+				<input type="date" name="start" class="chat-start" value="<?php echo esc_attr( $this->filters['start'] ); ?>" id="start" />
+			</label>
+			<label class="psource-session-date" for="end"><?php esc_html_e( 'Bis', 'psource-chat' ); ?>
+				<input type="date" name="end" class="chat-end" value="<?php echo esc_attr( $this->filters['end'] ); ?>" id="end" />
+			</label>
 		<?php
 		}
 
@@ -325,7 +378,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 		function column_status( $item ) {
 			global $psource_chat;
 
-			//status
+			echo '<span class="psource-session-status ' . ( $item->archived === 'no' ? 'is-open' : ( $item->deleted === 'yes' ? 'is-hidden' : 'is-archived' ) ) . '">';
 			if ( $item->archived == "yes" ) {
 				if ( $item->deleted == "yes" ) {
 					_e( 'Versteckt', 'psource-chat' );
@@ -335,6 +388,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			} else if ( $item->archived == "no" ) {
 				_e( 'Offen', 'psource-chat' );
 			}
+			echo '</span>';
 		}
 
 		function column_type( $item ) {
@@ -469,7 +523,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 						if ( strlen( $names_str ) ) {
 							$names_str .= ", ";
 						}
-						$names_str .= '<span class="psource-chat-user psource-chat-user-active">' . $user['name'] . '</span>';
+						$names_str .= '<span class="psource-chat-user psource-chat-user-active">' . esc_html( $user['name'] ) . ' <span class="psource-session-presence">(' . esc_html__( 'aktiv', 'psource-chat' ) . ')</span></span>';
 					}
 				}
 			}
@@ -481,7 +535,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 					if ( strlen( $names_str ) ) {
 						$names_str .= ", ";
 					}
-					$names_str .= '<span class="psource-chat-user">' . $name . '</strong>';
+					$names_str .= '<span class="psource-chat-user">' . esc_html( $name ) . ' <span class="psource-session-presence">(' . esc_html__( 'nicht aktiv', 'psource-chat' ) . ')</span></span>';
 				}
 			}
 
@@ -504,7 +558,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 					if ( strlen( $names_str ) ) {
 						$names_str .= ", ";
 					}
-					$names_str .= '<span class="psource-chat-moderator psource-chat-moderator-active">' . $user['name'] . '</span>';
+					$names_str .= '<span class="psource-chat-moderator psource-chat-moderator-active">' . esc_html( $user['name'] ) . ' <span class="psource-session-presence">(' . esc_html__( 'aktiv', 'psource-chat' ) . ')</span></span>';
 				}
 			}
 
@@ -524,7 +578,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 						if ( strlen( $names_str ) ) {
 							$names_str .= ", ";
 						}
-						$names_str .= '<span class="psource-chat-moderator">' . $name . '</span>';
+						$names_str .= '<span class="psource-chat-moderator">' . esc_html( $name ) . ' <span class="psource-session-presence">(' . esc_html__( 'nicht aktiv', 'psource-chat' ) . ')</span></span>';
 					}
 				}
 			}
@@ -552,7 +606,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 				if ( $diff < MINUTE_IN_SECONDS ) {
 					echo sprintf( _n( ' (%s Sekunde zuvor)', ' (%s Sekunden zuvor)', $diff ), $diff );
 				} else {
-					echo ' (' . human_time_diff( intval( $last_ts ), intval( $current_ts ) ) . ' ago)';
+					echo ' (' . sprintf( __( 'vor %s', 'psource-chat' ), human_time_diff( intval( $last_ts ), intval( $current_ts ) ) ) . ')';
 				}
 			}
 		}
@@ -753,6 +807,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			extract( $this->_args );
 			$this->display_tablenav( 'top' );
 			?>
+			<div class="psource-session-logs-table-wrap">
 			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>" cellspacing="0">
 				<thead>
 				<tr>
@@ -770,6 +825,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 				</tr>
 				</tfoot>
 			</table>
+			</div>
 			<?php
 			$this->display_tablenav( 'bottom' );
 		}
@@ -870,7 +926,7 @@ if ( ! class_exists( 'PSOURCEChat_Session_Logs_Table' ) ) {
 			} else {
 
 				$sql_str = "SELECT count(*) as total_items FROM " . PSOURCE_Chat::tablename( 'log' ) . " as log";
-				$sql_str .= " WHERE 1=1 ";
+				$sql_str .= " WHERE 1=1 AND log.session_type != 'private' ";
 
 				$sql_str_filters = '';
 				$sql_str_filters .= $wpdb->prepare( ' AND blog_id=%d ', $_blog_id );

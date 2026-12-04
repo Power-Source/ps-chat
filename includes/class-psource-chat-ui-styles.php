@@ -143,7 +143,64 @@ class PSource_Chat_UI_Styles {
 		return $values;
 	}
 
-	public static function render_fields( $values, $fonts, $name_prefix = 'chat', $id_prefix = 'chat_', $table_layout = true ) {
+	public static function inherited_colors( $global, $chat ) {
+		$legacy = array(
+			'ui_header_background' => 'box_border_color',
+			'ui_header_text' => 'box_text_color',
+			'ui_list_background' => 'users_list_background_color',
+			'ui_list_header_color' => 'users_list_header_color',
+			'ui_list_user_color' => 'users_list_name_color',
+			'ui_list_moderator_color' => 'users_list_moderator_color',
+		);
+		$colors = array();
+		foreach ( self::fields() as $key => $field ) {
+			if ( $field[1] !== 'color' ) {
+				continue;
+			}
+			$value = isset( $global[ $key ] ) ? $global[ $key ] : '';
+			if ( $value === '' && isset( $legacy[ $key ], $chat[ $legacy[ $key ] ] ) ) {
+				$value = $chat[ $legacy[ $key ] ];
+			}
+			if ( is_string( $value ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $value ) ) {
+				$colors[ $key ] = $value;
+			}
+		}
+		return $colors;
+	}
+
+	public static function send_button_colors() {
+		return array( 'background' => '#f5f5f5', 'border' => '#ccc', 'hover_background' => '#e8e8e8', 'hover_border' => '#999' );
+	}
+
+	/**
+	 * @param array $values Effective UI overrides.
+	 * @param array $fonts Available fonts.
+	 * @param array $chat Chat settings.
+	 * @param string $type Chat type.
+	 * @return array Preview stylesheet and color data.
+	 */
+	public static function color_preview( $values, $fonts, $chat, $type ) {
+		$emoji = new PSource_Chat_Emoji();
+		$colors = array();
+		foreach ( array( 'box_text_color', 'box_background_color', 'box_border_color', 'row_text_color', 'row_message_input_text_color', 'row_message_input_background_color', 'users_list_background_color', 'users_list_header_color', 'users_list_name_color', 'users_list_moderator_color' ) as $key ) {
+			if ( isset( $chat[ $key ] ) && is_string( $chat[ $key ] ) && preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $chat[ $key ] ) ) {
+				$colors[ $key ] = $chat[ $key ];
+			}
+		}
+		return array(
+			'stylesheets' => array(
+				add_query_arg( 'ver', filemtime( dirname( __DIR__ ) . '/css/psource-chat-style.css' ), plugins_url( 'css/psource-chat-style.css', dirname( __DIR__ ) . '/psource-chat.php' ) ),
+				add_query_arg( 'ver', filemtime( dirname( __DIR__ ) . '/css/psource-chat-modern-phase1.css' ), plugins_url( 'css/psource-chat-modern-phase1.css', dirname( __DIR__ ) . '/psource-chat.php' ) ),
+			),
+			'emoji' => $emoji->get_emoji_picker_styles(),
+			'styles' => self::css( $values, $fonts, '#psource-chat-color-preview' ),
+			'colors' => $colors,
+			'send_button' => self::send_button_colors(),
+			'type' => in_array( $type, array( 'page', 'site', 'widget', 'dashboard', 'network-site', 'bp-group' ), true ) ? $type : 'page',
+		);
+	}
+
+	public static function render_fields( $values, $fonts, $name_prefix = 'chat', $id_prefix = 'chat_', $table_layout = true, $inherited_colors = array(), $preview = array() ) {
 		$groups = array(
 			'box' => array( __( 'Chatbox und Titel', 'psource-chat' ), array( 'ui_box_', 'ui_header_' ) ),
 			'message' => array( __( 'Nachrichten und Eingabe', 'psource-chat' ), array( 'ui_message_', 'ui_input_', 'ui_send_', 'ui_toolbar_' ) ),
@@ -167,9 +224,10 @@ class PSource_Chat_UI_Styles {
 			$grouped[ $group ][ $key ] = $field;
 		}
 		?>
-		<fieldset class="psource-chat-ui-style-settings">
+		<fieldset class="psource-chat-ui-style-settings"<?php if ( $preview ) : ?> data-color-preview="<?php echo esc_attr( wp_json_encode( $preview ) ); ?>"<?php endif; ?>>
 			<legend><?php esc_html_e( 'Darstellung: Icons, Menüs und Chatbereiche', 'psource-chat' ); ?></legend>
 			<p class="description"><?php esc_html_e( 'Leere Felder übernehmen die jeweilige Vorgabe. Farben und Deckkraft wählen; Abstände und Rundungen mit px, em oder rem angeben.', 'psource-chat' ); ?></p>
+			<?php if ( $preview ) : ?><p class="description"><?php esc_html_e( 'Plugin-Standard zeigt die Farbvorschau ohne zusätzliche Theme- oder Seiten-Styles.', 'psource-chat' ); ?></p><?php endif; ?>
 			<?php foreach ( $grouped as $group_key => $fields ) : if ( ! $fields ) continue; ?>
 			<details class="psource-chat-ui-style-category">
 				<summary><?php echo esc_html( $groups[ $group_key ][0] ); ?></summary>
@@ -182,7 +240,7 @@ class PSource_Chat_UI_Styles {
 				<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $field[0] ); ?></label>
 				<?php if ( $table_layout ) : ?></td><td class="chat-value-column"><?php else : ?><br /><?php endif; ?>
 				<?php if ( $field[1] === 'color' ) : ?>
-					<input type="text" class="pickcolor_input psource-chat-optional-color" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name_prefix . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="#ffffff" />
+					<input type="text" class="pickcolor_input psource-chat-optional-color" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name_prefix . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="#ffffff"<?php if ( isset( $inherited_colors[ $key ] ) ) : ?> data-inherited-color="<?php echo esc_attr( $inherited_colors[ $key ] ); ?>"<?php endif; ?><?php if ( $preview ) : ?> data-preview-key="<?php echo esc_attr( $key ); ?>"<?php if ( ! empty( $field[2] ) ) : ?> data-preview-selector="<?php echo esc_attr( $field[2] ); ?>" data-preview-property="<?php echo esc_attr( $field[3] ); ?>"<?php endif; ?><?php endif; ?> />
 				<?php elseif ( $field[1] === 'length' ) : ?>
 					<input type="text" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name_prefix . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="0px" />
 				<?php else : ?>

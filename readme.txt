@@ -41,6 +41,15 @@ PS Chat ist ein selbstgehostetes Chat‑Plugin für ClassicPress. Es bietet Dire
 
 == ChangeLog ==
 
+= 1.1.9 =
+* Moderator-Verfügbarkeit: Automatische Schließung und ausgeblendete Eingabe funktionieren pro Chat; Status auch für Gäste und im minimierten Chat sichtbar, Texte für Warten und Verfügbarkeit anpassbar
+* Session Logs: Übersicht mit Seitenstatistik, Schnellzugriffen, übersichtlicher Suche und Filtern sowie dauerhaft sichtbaren Sitzungsaktionen
+* Session Logs: Chatweise Übersicht mit Hinweisen auf mehrfach nicht archivierte und nachrichtenlose Protokolleinträge; keine automatische Bereinigung
+* Chat-Sperren: Übersicht mit Statistiken, Schnellzugriffen, Suche und Filtern sowie Dialoge zum Bearbeiten und Aufheben von Konto- und Gast-IP-Maßnahmen
+* Fix: Standard-Nachrichtenblasen bleiben bei dunklem Systemdesign mit der voreingestellten dunklen Schrift lesbar; individuell gewählte Farben bleiben erhalten
+* Darstellung: Farbwähler zeigen übernommene Chatfarben und eine Vorschau der Plugin-Standardfarben an, ohne daraus eigene Einstellungen zu speichern
+* Push: Gemeinsame Netzwerk-Chats und Einladungen werden als Netzwerk-Kanäle registriert; lokale Chats bleiben websitebezogen
+
 = 1.1.8 =
 * Darstellung: Moderne Dropdown-Icons sowie Farben und Dropdown-Schrift für Chatarten und einzelne Chats anpassbar; Farbauswahl im Stil der übrigen Einstellungen
 * Emoji-Picker: Öffnet sich am Eingabebereich und passt sich dem verfügbaren Platz an

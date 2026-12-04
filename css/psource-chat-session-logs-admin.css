@@ -1,0 +1,221 @@
+.psource-session-logs {
+	max-width: 1500px;
+}
+
+.psource-session-logs-intro {
+	color: #50575e;
+}
+
+.psource-session-logs-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 12px;
+	margin: 20px 0 10px;
+}
+
+.psource-session-logs-stat {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 18px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	color: #50575e;
+}
+
+.psource-session-logs-stat strong {
+	color: #1d2327;
+	font-size: 28px;
+	line-height: 1;
+}
+
+.psource-session-logs-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 16px 0;
+}
+
+.psource-session-groups {
+	margin-bottom: 16px;
+	padding: 18px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.psource-session-groups h3 {
+	margin: 0 0 6px;
+}
+
+.psource-session-groups-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	gap: 12px;
+	margin-top: 16px;
+}
+
+.psource-session-group {
+	padding: 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	overflow-wrap: anywhere;
+}
+
+.psource-session-group.is-selected {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}
+
+.psource-session-group h4 {
+	margin: 0 0 6px;
+	font-size: 15px;
+}
+
+.psource-session-group-warning {
+	padding: 9px;
+	border-left: 3px solid #dba617;
+	background: #fcf3d9;
+	color: #614500;
+}
+
+.psource-session-logs-list {
+	display: flow-root;
+	padding: 18px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.psource-session-logs-list h3 {
+	margin: 0 0 6px;
+}
+
+.psource-session-logs-list .search-box {
+	float: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 16px 0 8px;
+}
+
+.psource-session-logs-list .search-box input[type="search"] {
+	float: none;
+	width: min(100%, 320px);
+	margin: 0;
+}
+
+.psource-session-logs-list .tablenav {
+	height: auto;
+	min-height: 30px;
+	margin: 12px 0;
+}
+
+.psource-session-logs-list .tablenav::after {
+	display: table;
+	clear: both;
+	content: "";
+}
+
+.psource-session-logs-list .tablenav .actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 6px;
+}
+
+.psource-session-logs-list .tablenav .actions select,
+.psource-session-logs-list .tablenav .actions input {
+	float: none;
+	margin: 0;
+}
+
+.psource-session-logs-filters input[type="date"] {
+	max-width: 160px;
+}
+
+.psource-session-date {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: #50575e;
+}
+
+.psource-session-presence {
+	font-size: 11px;
+	font-weight: normal;
+}
+
+.psource-session-logs-list .tablenav .tablenav-pages {
+	margin: 0 0 6px;
+}
+
+.psource-session-logs-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.psource-session-logs-table-wrap table {
+	min-width: 850px;
+}
+
+.psource-session-logs-table-wrap .psource-chat-session-messages-table {
+	min-width: 700px;
+}
+
+.psource-session-logs-table-wrap td {
+	overflow-wrap: anywhere;
+	vertical-align: top;
+}
+
+.psource-session-logs-table-wrap .row-actions {
+	position: static;
+	left: auto;
+	visibility: visible;
+	margin-top: 6px !important;
+	line-height: 1.6;
+}
+
+.psource-session-status {
+	display: inline-block;
+	padding: 3px 8px;
+	border-radius: 12px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.psource-session-status.is-open {
+	background: #e4f4e8;
+	color: #205e35;
+}
+
+.psource-session-status.is-hidden {
+	background: #fff3cd;
+	color: #614500;
+}
+
+@media (max-width: 782px) {
+	.psource-session-logs-table-wrap .wp-list-table th:not(.hidden),
+	.psource-session-logs-table-wrap .wp-list-table tr:not(.no-items) td:not([style*="display:none"]) {
+		display: table-cell;
+	}
+
+	.psource-session-logs-table-wrap .wp-list-table tr:not(.no-items) td:not(.column-primary)::before {
+		display: none;
+	}
+}
+
+@media (max-width: 600px) {
+	.psource-session-logs-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.psource-session-logs-list {
+		padding: 14px;
+	}
+}

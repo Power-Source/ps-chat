@@ -145,6 +145,11 @@ $GLOBALS['rows'] = array(
 PSource_Chat_Push::register_fixed_channels();
 PSource_Chat_Push::discover( 7 );
 push_integration_check( isset( $GLOBALS['channels'][$channel] ), 'Accepted private conversations must be discoverable.' );
+push_integration_check( $GLOBALS['channels'][PSource_Chat_Push::SITE]['scope'] === 'site', 'Site chat must use site scope.' );
+push_integration_check( $GLOBALS['channels'][PSource_Chat_Push::INVITATIONS]['scope'] === 'network'
+	&& $GLOBALS['channels'][PSource_Chat_Push::NETWORK_SITE]['scope'] === 'network'
+	&& $GLOBALS['channels'][PSource_Chat_Push::NETWORK_DASHBOARD]['scope'] === 'network'
+	&& $GLOBALS['channels'][$channel]['scope'] === 'network', 'Shared chats and invitations must use network scope.' );
 push_integration_check( isset( $GLOBALS['channels']['ps-chat-group-5'] ), 'Joined group conversations must be discoverable.' );
 PSource_Chat_Push::message_saved( 10, array( 'session_type' => 'private', 'id' => $chat_id, 'blog_id' => 0 ), md5( '8' ), 'wordpress', array() );
 push_integration_check( $GLOBALS['queued'] === array( array( $channel, 7, array( 'id' => 10 ) ) ), 'Private messages must notify subscribers other than their author.' );

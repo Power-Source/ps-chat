@@ -142,6 +142,19 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-title-count')
             .empty().attr('last_row_count', '0').hide();
     },
+    mobile_grouping_update_availability: function (chat_id) {
+        var item = psource_chat.mobile_group.items[chat_id];
+        if (!item) return;
+        var source = item.box.find('.psource-chat-moderator-availability').first();
+        item.tab.find('.psource-chat-mobile-availability')
+            .prop('hidden', !source.length)
+            .attr('data-state', source.attr('data-state') || '')
+            .text(source.text());
+    },
+    chat_session_is_minimized: function (chat_id) {
+        return jQuery('#psource-chat-box-' + chat_id).hasClass('psource-chat-box-min')
+            || (psource_chat.mobile_grouping_contains(chat_id) && psource_chat.mobile_group.minimized);
+    },
     mobile_grouping_expand: function (chat_id) {
         var box = jQuery('#psource-chat-box-' + chat_id);
         box.removeClass('psource-chat-box-min').addClass('psource-chat-box-max');
@@ -163,6 +176,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             var item = group.items[chat_id];
             var selected = group.active === chat_id;
             item.tab.find('.psource-chat-mobile-tab-title').text(item.box.find('.psource-chat-title-text').first().text() || item.box.attr('aria-label'));
+            psource_chat.mobile_grouping_update_availability(chat_id);
             item.box.attr('hidden', selected && !group.minimized ? null : 'hidden');
             var tabStop = focusedTab ? item.tab[0] === focusedTab : selected;
             item.tab.attr({ 'aria-selected': selected ? 'true' : 'false', tabindex: tabStop ? '0' : '-1' });
@@ -333,6 +347,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             }).data('chat-id', chat_id).appendTo(group.tabs);
             jQuery('<span>', { 'class': 'psource-chat-mobile-tab-title' }).appendTo(tab);
             var badge = jQuery('<span>', { 'class': 'psource-chat-mobile-unread', 'aria-label': settings.mobile_chat_unread_label, 'aria-live': 'polite' }).appendTo(tab);
+            jQuery('<span>', { 'class': 'psource-chat-mobile-availability', 'aria-live': 'polite', hidden: true }).appendTo(tab);
             group.items[chat_id] = {
                 box: box, marker: marker, tab: tab, badge: badge,
                 style: box.attr('style'), role: box.attr('role'), desktopWidth: box.outerWidth(true),
@@ -687,6 +702,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
     chat_session_message_update: function () {
 
         var sessions_data = {};
+        var minimized_availability = {};
 
         // First loop through each session. Get the last row ID to seed the 'since' variable sent to the server. Controls the last message timestamp.
         if (psource_chat.settings['sessions'] != undefined) {
@@ -696,7 +712,14 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 if (jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-messages-list').length) {
 
                     //Skip loop if polling is disabled for minimized chats
-                    if ((chat_session['poll_max_min'] != undefined) && (chat_session['poll_max_min'] == "disabled") && (jQuery('div#psource-chat-box-' + chat_session['id']).hasClass('psource-chat-box-min'))) {
+                    if ((chat_session['poll_max_min'] != undefined) && (chat_session['poll_max_min'] == "disabled") && psource_chat.chat_session_is_minimized(chat_id)) {
+                        if (jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-moderator-availability').length) {
+                            minimized_availability[chat_id] = {
+                                id: chat_session['id'],
+                                blog_id: chat_session['blog_id'],
+                                session_type: chat_session['session_type']
+                            };
+                        }
                         continue;
                     }
 
@@ -769,6 +792,45 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             psource_chat.timers['users'] = current_ts;
         }
 
+        var availability_interval = Math.max(3, Number(psource_chat_localized['settings']['session_poll_interval_meta']) || 5);
+        if (timers['meta'] == 1 && Object.keys(minimized_availability).length && !psource_chat.availability_request
+            && current_ts - (psource_chat.availability_last_requested || 0) >= availability_interval) {
+            psource_chat.availability_last_requested = current_ts;
+            var mark_minimized_errors = function () {
+                Object.keys(minimized_availability).forEach(function (id) {
+                    if (psource_chat.chat_session_is_minimized(id)) psource_chat.chat_session_availability_error(id);
+                });
+            };
+            psource_chat.availability_request = jQuery.ajax({
+                type: 'POST',
+                url: psource_chat_localized['settings']['ajax_url'],
+                dataType: 'json',
+                data: {
+                    'action': 'chatProcess',
+                    'function': 'chat_availability_update',
+                    'nonce': psource_chat_localized['settings']['nonce'],
+                    'psource-chat-sessions': minimized_availability,
+                    'psource-chat-settings-request-uri': psource_chat_localized['settings']['REQUEST_URI']
+                }
+            }).done(function (reply) {
+                if (!reply || reply.errorStatus || !reply.sessions) {
+                    console.error('PS Chat: Verfügbarkeit konnte nicht aktualisiert werden.');
+                    mark_minimized_errors();
+                    return;
+                }
+                Object.keys(reply.sessions).forEach(function (id) {
+                    if (psource_chat.chat_session_is_minimized(id)) {
+                        psource_chat.chat_session_apply_session_update(id, reply.sessions[id], {});
+                    }
+                });
+            }).fail(function () {
+                console.error('PS Chat: Verfügbarkeit konnte nicht aktualisiert werden.');
+                mark_minimized_errors();
+            }).always(function () {
+                psource_chat.availability_request = null;
+            });
+        }
+
         var modern_sessions_data = psource_chat.chat_session_get_modern_sessions(sessions_data);
         var legacy_sessions_data = psource_chat.chat_session_get_legacy_sessions(sessions_data);
 
@@ -811,6 +873,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     },
                     error: function (jqXHR, textStatus, errorThrown) {
                         psource_chat.errors['chat_session_message_update'] = parseInt(psource_chat.errors['chat_session_message_update']) + 1;
+                        Object.keys(legacy_sessions_data).forEach(psource_chat.chat_session_availability_error);
                         console.log('chat_session_message_update: error HTTP Status[' + jqXHR.status + '] ' + errorThrown);
                     },
                     success: function (reply_data) {
@@ -890,6 +953,14 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             }
         }
     }, /* End of function chat_session_message_update */
+    chat_session_availability_error: function (chat_id) {
+        var indicator = jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-moderator-availability');
+        if (indicator.length) {
+            indicator.attr('data-state', 'error').text(indicator.attr('data-error-message'));
+            psource_chat.mobile_grouping_update_availability(chat_id);
+            psource_chat.chat_session_set_auth_view();
+        }
+    },
     chat_session_apply_session_update: function (chat_id, chat_reply_data, play_new_messages_sound) {
         var chat_session = psource_chat.chat_session_get_session_by_id(chat_id);
 
@@ -992,6 +1063,13 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                 psource_chat.chat_session_admin_process_blocked_users(chat_id, chat_reply_data['global']['blocked-user-rows'], chat_reply_data['global']['current-user-blocked']);
             }
         }
+        if (chat_reply_data.meta && chat_reply_data.meta['moderator-availability']) {
+            var availability = chat_reply_data.meta['moderator-availability'];
+            jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-moderator-availability')
+                .attr('data-state', availability.state).text(availability.message);
+            psource_chat.mobile_grouping_update_availability(chat_id);
+            psource_chat.chat_session_set_auth_view();
+        }
     },
     chat_session_message_update_modern: function (sessions_data, timers) {
         var play_new_messages_sound = {};
@@ -1036,6 +1114,9 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                             }
                         }).fail(function (jqXHR, textStatus, errorThrown) {
                             var current_session = psource_chat.chat_session_get_session_by_id(current_chat_id);
+                            if (current_session && request_sequence >= (current_session.mute_visibility_applied_sequence || 0)) {
+                                psource_chat.chat_session_availability_error(current_chat_id);
+                            }
                             if (current_session && request_sequence >= (current_session.mute_visibility_applied_sequence || 0)
                                 && jqXHR.responseJSON && jqXHR.responseJSON.code === 'sanctions_unavailable') {
                                 current_session.mute_visibility_applied_sequence = request_sequence;
@@ -1834,6 +1915,11 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
             var chat_session = psource_chat.settings['sessions'][chat_id];
             if (chat_session == undefined) continue;
 
+            var availability_state = jQuery('#psource-chat-box-' + chat_id + ' .psource-chat-moderator-availability').attr('data-state');
+            if (availability_state && availability_state !== 'available' && chat_session['moderator'] !== 'yes') {
+                jQuery('#psource-chat-box-' + chat_id + ' div.psource-chat-module-message-area').hide();
+            }
+
             var chat_box_width = jQuery('div#psource-chat-box-' + chat_id).width();
             var chat_box_menu_width = jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-header div.psource-chat-module-header-actions').width();
             jQuery('div#psource-chat-box-' + chat_id + ' div.psource-chat-module-header div.psource-chat-module-header-title').width(chat_box_width - (chat_box_menu_width) - 5);
@@ -2128,6 +2214,14 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
         }
         return true;
     },
+    chat_session_acknowledge_messages: function (messages) {
+        Object.keys(messages || {}).forEach(function (chat_id) {
+            if (!psource_chat.send_data[chat_id]) return;
+            Object.keys(messages[chat_id]).forEach(function (id) {
+                if (messages[chat_id][id] === true) delete psource_chat.send_data[chat_id][id];
+            });
+        });
+    },
     chat_session_messages_send: function () {
 
         if (psource_chat.pids['chat_session_messages_send'] != '')
@@ -2230,7 +2324,7 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     deferred.reject(reply_data);
                 }
             }).fail(function (jqXHR, textStatus, errorThrown) {
-                if (jqXHR.responseJSON && (jqXHR.responseJSON.code === 'ip_blocked' || jqXHR.responseJSON.code === 'user_blocked')) {
+                if (jqXHR.responseJSON && (jqXHR.responseJSON.code === 'ip_blocked' || jqXHR.responseJSON.code === 'user_blocked' || jqXHR.responseJSON.code === 'moderator_unavailable')) {
                     if (!psource_chat.chat_session_restore_blocked_messages(message_data['chat_id'], [message_data['message_id']])) {
                         psource_chat.errors['chat_session_messages_send'] = 10;
                     }
@@ -2271,11 +2365,12 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                     psource_chat.pids['chat_session_messages_send'] = '';
                     if (reply_data != undefined) {
                         psource_chat.errors['chat_session_messages_send'] = 0;
+                        psource_chat.chat_session_acknowledge_messages(reply_data['chat_messages']);
 
                         if (reply_data['errorStatus'] != undefined) {
                             if (reply_data['errorStatus'] == true) {
                                 if (reply_data['errorText'] != undefined) {
-                                    if (reply_data['errorCode'] === 'ip_blocked' || reply_data['errorCode'] === 'user_blocked') {
+                                    if (reply_data['errorCode'] === 'ip_blocked' || reply_data['errorCode'] === 'user_blocked' || reply_data['errorCode'] === 'moderator_unavailable') {
                                         var blocked_id = reply_data['chat_id'];
                                         if (psource_chat.send_data[blocked_id]) {
                                             if (!psource_chat.chat_session_restore_blocked_messages(blocked_id, Object.keys(psource_chat.send_data[blocked_id]))) {
@@ -2285,23 +2380,6 @@ var psource_chat = jQuery.extend(psource_chat || {}, {
                                             psource_chat.errors['chat_session_messages_send'] = 10;
                                         }
                                         window.alert(reply_data['errorText']);
-                                    }
-                                }
-                            } else if (reply_data['chat_messages'] != undefined) {
-                                for (var chat_id in reply_data['chat_messages']) {
-
-                                    if (!reply_data['chat_messages'].hasOwnProperty(chat_id)) continue;
-
-                                    var chat_messages = reply_data['chat_messages'][chat_id];
-                                    for (var idx in chat_messages) {
-                                        if (!chat_messages.hasOwnProperty(idx)) continue;
-
-                                        if ((chat_messages[idx] == true) && (psource_chat.send_data[chat_id][idx] != undefined)) {
-                                            var message = psource_chat.send_data[chat_id][idx];
-
-                                            //psource_chat.send_data[chat_id].splice(psource_chat.send_data[chat_id].indexOf(idx), 1);
-                                            delete psource_chat.send_data[chat_id][idx];
-                                        }
                                     }
                                 }
                             }

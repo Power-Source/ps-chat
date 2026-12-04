@@ -399,7 +399,9 @@
                     },
                     error: function(xhr, status, error) {
                         uploadItem.status = 'error';
-                        reject(new Error('Netzwerk-Fehler: ' + error));
+                        var message = xhr.responseJSON && typeof xhr.responseJSON.data === 'string'
+                            ? xhr.responseJSON.data : 'Netzwerk-Fehler: ' + error;
+                        reject(new Error(message));
                     }
                 });
             });

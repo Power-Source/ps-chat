@@ -488,12 +488,12 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 			if ( ( isset( $_GET['laction'] ) ) && ( $_GET['laction'] == "show" ) ) {
 				?>
 				<div id="psource-chat-messages-listing-panel"
-				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page">
+				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page psource-session-logs">
 					<?php //screen_icon('psource-chat'); ?>
 					<h2><?php _ex( "Chat-Sitzung", "Page Title", 'psource-chat' ); ?></h2>
 
 					<p>
-						<a href="admin.php?page=chat_session_logs"><?php _e( 'Return to Logs', 'psource-chat' ); ?></a>
+						<a class="button" href="admin.php?page=chat_session_logs"><?php esc_html_e( 'Zurück zu den Protokollen', 'psource-chat' ); ?></a>
 					</p>
 					<?php
 					if ( ( isset( $_GET['chat_id'] ) ) && ( ! empty( $_GET['chat_id'] ) ) ) {
@@ -529,12 +529,12 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 			} else if ( ( isset( $_GET['laction'] ) ) && ( $_GET['laction'] == "details" ) ) {
 				?>
 				<div id="psource-chat-messages-listing-panel"
-				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page">
+				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page psource-session-logs">
 					<?php //screen_icon('psource-chat'); ?>
 					<h2><?php _ex( "Chat-Sitzungsnachrichten", "Page Title", 'psource-chat' ); ?></h2>
 
 					<p>
-						<a href="admin.php?page=chat_session_logs"><?php _e( 'Zurück zu den Protokollen', 'psource-chat' ); ?></a>
+						<a class="button" href="admin.php?page=chat_session_logs"><?php esc_html_e( 'Zurück zu den Protokollen', 'psource-chat' ); ?></a>
 					</p>
 					<?php
 					//require_once( dirname(__FILE__) . '/psource_chat_admin_session_messages.php');
@@ -549,16 +549,16 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 					}
 
 					?>
-					<form id="psource-chat-edit-listing" action="" method="get">
+					<form id="psource-chat-edit-listing" class="psource-session-logs-list" action="" method="get">
 						<input type="hidden" name="page" value="chat_session_logs"/>
 						<?php if ( isset( $_GET['chat_id'] ) ) { ?>
-							<input type="hidden" name="chat_id" value="<?php echo $_GET['chat_id']; ?>"/>
+							<input type="hidden" name="chat_id" value="<?php echo esc_attr( wp_unslash( $_GET['chat_id'] ) ); ?>"/>
 						<?php } ?>
 						<?php if ( isset( $_GET['lid'] ) ) { ?>
-							<input type="hidden" name="lid" value="<?php echo $_GET['lid']; ?>"/>
+							<input type="hidden" name="lid" value="<?php echo esc_attr( wp_unslash( $_GET['lid'] ) ); ?>"/>
 						<?php } ?>
 						<?php if ( isset( $_GET['laction'] ) ) { ?>
-							<input type="hidden" name="laction" value="<?php echo $_GET['laction']; ?>"/>
+							<input type="hidden" name="laction" value="<?php echo esc_attr( wp_unslash( $_GET['laction'] ) ); ?>"/>
 						<?php } ?>
 						<?php // The WP_List_table class automatically adds a _wpnonce field with the secret 'bulk-'+ args[plural] as in 'bulk-logs' or 'bulk-messages'. So no need to add another nonce field to the form?>
 
@@ -570,19 +570,62 @@ if ( ! class_exists( "psource_chat_admin_panels" ) ) {
 			} else {
 				?>
 				<div id="psource-chat-messages-listing-panel"
-				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page">
+				     class="wrap psource-chat-wrap psource-chat-wrap-settings-page psource-session-logs">
 					<?php //screen_icon('psource-chat'); ?>
 					<h2><?php _ex( "Chat-Sitzungsprotokolle", "Page Title", 'psource-chat' ); ?></h2>
 
-					<p><?php _ex( "", 'page description', 'psource-chat' ); ?></p>
+					<p class="psource-session-logs-intro"><?php esc_html_e( 'Chat-Protokolle durchsuchen und ihre Nachrichten verwalten.', 'psource-chat' ); ?></p>
 					<?php
 					//require_once( dirname(__FILE__) . '/psource_chat_admin_session_logs.php');
 					//$this->_logs_table = new PSOURCEChat_Session_Logs_Table( );
 					$psource_chat->chat_log_list_table->prepare_items();
+					$overview = $psource_chat->chat_log_list_table->get_page_overview();
+					$groups = $psource_chat->chat_log_list_table->get_chat_groups();
 					?>
-					<form id="chat-edit-listing" action="?page=chat_session_logs" method="get">
+					<div class="psource-session-logs-stats" aria-label="<?php esc_attr_e( 'Übersicht der angezeigten Sitzungen', 'psource-chat' ); ?>">
+						<?php foreach ( array( 'total' => __( 'Protokolle', 'psource-chat' ), 'open' => __( 'Nicht archiviert', 'psource-chat' ), 'archived' => __( 'Archiviert', 'psource-chat' ), 'hidden' => __( 'Versteckt', 'psource-chat' ) ) as $key => $label ) : ?>
+							<div class="psource-session-logs-stat"><span><?php echo esc_html( $label ); ?></span><strong><?php echo esc_html( number_format_i18n( $overview[ $key ] ) ); ?></strong></div>
+						<?php endforeach; ?>
+					</div>
+					<p class="description"><?php esc_html_e( 'Die Übersicht zählt Protokolleinträge auf dieser Seite, keine aktiven Chats; Suche und Filter gelten für die gesamte Liste.', 'psource-chat' ); ?></p>
+					<nav class="psource-session-logs-toolbar" aria-label="<?php esc_attr_e( 'Schnellzugriffe', 'psource-chat' ); ?>">
+						<a class="button button-primary" href="#chat-edit-listing"><?php esc_html_e( 'Suche und Filter', 'psource-chat' ); ?></a>
+						<a class="button" href="admin.php?page=chat_session_logs"><?php esc_html_e( 'Alle Filter zurücksetzen', 'psource-chat' ); ?></a>
+						<?php if ( ! is_network_admin() && current_user_can( 'manage_options' ) ) : ?>
+							<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=psource-chat-sanctions' ) ); ?>"><?php esc_html_e( 'Chat-Sperren', 'psource-chat' ); ?></a>
+						<?php endif; ?>
+					</nav>
+					<section class="psource-session-groups" aria-labelledby="psource-session-groups-title">
+						<h3 id="psource-session-groups-title"><?php esc_html_e( 'Protokolle nach Chat', 'psource-chat' ); ?></h3>
+						<p class="description"><?php esc_html_e( 'Alle nicht privaten Chats dieser Verwaltung, unabhängig von Suche, Filtern und Tabellenseite. Wähle einen Chat, um seine Protokolle anzuzeigen.', 'psource-chat' ); ?></p>
+						<?php if ( is_wp_error( $groups ) ) : ?>
+							<div class="notice notice-error inline"><p><?php echo esc_html( $groups->get_error_message() ); ?></p></div>
+						<?php elseif ( ! $groups ) : ?>
+							<p><?php esc_html_e( 'Keine Chats mit Protokolleinträgen vorhanden.', 'psource-chat' ); ?></p>
+						<?php else : ?>
+							<div class="psource-session-groups-grid">
+							<?php foreach ( $groups as $group ) :
+								$group_url = add_query_arg( array( 'page' => 'chat_session_logs', 'chat_id' => rawurlencode( $group->chat_id ), 'session_type' => rawurlencode( $group->session_type ) ), 'admin.php' );
+								$selected = $psource_chat->chat_log_list_table->filters['chat_id'] === $group->chat_id && $psource_chat->chat_log_list_table->filters['session_type'] === $group->session_type;
+								?>
+								<div class="psource-session-group<?php echo $selected ? ' is-selected' : ''; ?>">
+									<h4><?php echo esc_html( $group->chat_id ); ?></h4>
+									<p class="description"><?php echo esc_html( sprintf( __( 'Chat-Typ: %s', 'psource-chat' ), $group->session_type ) ); ?></p>
+									<p><?php echo esc_html( sprintf( _n( '%s Protokoll', '%s Protokolle', (int) $group->total, 'psource-chat' ), number_format_i18n( $group->total ) ) ); ?> · <?php echo esc_html( sprintf( __( '%s nicht archiviert', 'psource-chat' ), number_format_i18n( $group->open_count ) ) ); ?></p>
+									<?php if ( (int) $group->open_count > 1 ) : ?>
+										<p class="psource-session-group-warning"><?php echo esc_html( sprintf( __( 'Mehrere nicht archivierte Einträge: %1$s, davon ohne zugeordnete Nachrichten: %2$s. Bitte vor Änderungen prüfen.', 'psource-chat' ), number_format_i18n( $group->open_count ), number_format_i18n( $group->empty_open_count ) ) ); ?></p>
+									<?php endif; ?>
+									<a class="button" href="<?php echo esc_url( $group_url ); ?>#chat-edit-listing"<?php echo $selected ? ' aria-current="true"' : ''; ?>><?php esc_html_e( 'Protokolle anzeigen', 'psource-chat' ); ?><span class="screen-reader-text"><?php echo ' ' . esc_html( $group->chat_id . ' (' . $group->session_type . ')' ); ?></span></a>
+								</div>
+							<?php endforeach; ?>
+							</div>
+						<?php endif; ?>
+					</section>
+					<form id="chat-edit-listing" class="psource-session-logs-list" action="?page=chat_session_logs" method="get">
 						<input type="hidden" name="page" value="chat_session_logs"/>
-						<?php $psource_chat->chat_log_list_table->search_box( __( 'Logs durchsuchen' ), 'chat-search' ); ?>
+						<h3><?php esc_html_e( 'Sitzungsprotokolle', 'psource-chat' ); ?></h3>
+						<p class="description"><?php esc_html_e( 'Die Suche durchsucht Nachrichteninhalte. Einzelaktionen stehen direkt bei der jeweiligen Sitzung.', 'psource-chat' ); ?></p>
+						<?php $psource_chat->chat_log_list_table->search_box( __( 'Nachrichten durchsuchen', 'psource-chat' ), 'chat-search' ); ?>
 						<?php $psource_chat->chat_log_list_table->display(); ?>
 						<?php // The WP_List_table class automatically adds a _wpnonce field with the secret 'bulk-'+ args[plural] as in 'bulk-logs' or 'bulk-messages'. So no need to add another nonce field to the form?>
 

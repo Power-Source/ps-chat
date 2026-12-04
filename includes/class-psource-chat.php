@@ -881,8 +881,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'blocked_words_active'                     => defined( 'PSOURCE_CHAT_PAGE_BLOCKED_WORDS_ACTIVE' ) ? PSOURCE_CHAT_PAGE_BLOCKED_WORDS_ACTIVE : 'disabled',
 				'session_status_message'                   => __( 'Der Moderator hat diese Chat-Sitzung geschlossen', 'psource-chat' ),
 				'session_cleared_message'                  => __( 'Der Moderator hat die Chat-Nachrichten gelöscht', 'psource-chat' ),
-				//session_status_auto_close' testweise
-				//'session_status_auto_close'			       => 'yes',
+				'session_status_auto_close'                => 'no',
 				'box_title'                                => '',
 				'box_width'                                => defined( 'PSOURCE_CHAT_PAGE_BOX_WIDTH' ) ? PSOURCE_CHAT_PAGE_BOX_WIDTH : '100%',
 				'box_width_mobile_adjust'                  => defined( 'PSOURCE_CHAT_PAGE_BOX_WIDTH_MOBILE_ADJUST' ) ? PSOURCE_CHAT_PAGE_BOX_WIDTH_MOBILE_ADJUST : 'window',
@@ -988,6 +987,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'public_user_retention_action'              => 'delete',
 				'box_input_moderator_hide'				=>	'disabled',
 				'box_input_moderator_hide_label'		=>	__('Warte auf Moderator', 'psource-chat'),
+				'box_input_moderator_available_label'      => __( 'Moderator verfügbar', 'psource-chat' ),
 				'update_transient'                         => 'enabled'
 			);
 
@@ -1492,6 +1492,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 			$screen = get_current_screen();
 
+			if ( $this->_show_own_admin && isset( $_GET['page'] ) && $_GET['page'] === 'chat_session_logs' ) {
+				wp_enqueue_style( 'psource-chat-session-logs-admin', $this->get_plugin_url( '/css/psource-chat-session-logs-admin.css' ), array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-session-logs-admin.css' ) );
+			}
+
 			//Register All the styles
 			wp_register_style( 'psource-chat-style', $this->get_plugin_url( '/css/psource-chat-style.css' ), array(), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/css/psource-chat-style.css' ) );
 			
@@ -1512,7 +1516,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			wp_register_script( 'jquery-cookie', $this->get_plugin_url( '/js/jquery-cookie.js' ), array( 'jquery' ), $this->chat_current_version, true );
 			$color_picker_version = filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' );
 			wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), $color_picker_version, true );
-			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
+			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ), 'inherited' => __( 'Übernommen:', 'psource-chat' ), 'standard' => __( 'Plugin-Standard:', 'psource-chat' ), 'previewError' => __( 'Die Standardfarben konnten nicht geladen werden.', 'psource-chat' ) ) );
 			$chat_js_version = @filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat.js' );
 			if ( false === $chat_js_version ) {
 				$chat_js_version = $this->chat_current_version;
@@ -1695,7 +1699,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		wp_register_script( 'psource-chat-upload-js', $this->get_plugin_url( '/js/psource-chat-upload.js' ), array( 'jquery' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-upload.js' ), true );
 		wp_register_script( 'psource-chat-admin-js', $this->get_plugin_url( '/js/psource-chat-admin.js' ), array( 'jquery' ), $this->chat_current_version, true );
 		wp_register_script( 'psource-chat-admin-farbtastic-js', $this->get_plugin_url( '/js/psource-chat-admin-farbtastic.js' ), array( 'wp-color-picker' ), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' ), true );			//$_SCRIPTS_LOADED = false;
-		wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
+		wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ), 'inherited' => __( 'Übernommen:', 'psource-chat' ), 'standard' => __( 'Plugin-Standard:', 'psource-chat' ), 'previewError' => __( 'Die Standardfarben konnten nicht geladen werden.', 'psource-chat' ) ) );
 			$_BLOCK_URL = false;
 
 			// Why yes we are loading the scripts and styles for admin and non-admin pages. Because we are allowing chat to run under both!
@@ -3103,7 +3107,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				'jquery',
 				'wp-color-picker'
 			), filemtime( $this->_chat_plugin_settings['plugin_path'] . '/js/psource-chat-admin-farbtastic.js' ), true );
-			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ) ) );
+			wp_localize_script( 'psource-chat-admin-farbtastic-js', 'psourceChatColorPicker', array( 'opacity' => __( 'Deckkraft', 'psource-chat' ), 'inherited' => __( 'Übernommen:', 'psource-chat' ), 'standard' => __( 'Plugin-Standard:', 'psource-chat' ), 'previewError' => __( 'Die Standardfarben konnten nicht geladen werden.', 'psource-chat' ) ) );
 			$this->_registered_scripts['psource-chat-admin-farbtastic-js'] = 'psource-chat-admin-farbtastic-js';
 
 			// Add our tool tips.
@@ -4248,6 +4252,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 */
 		function chat_session_box_styles( $chat_session, $id_override = '' ) {
 			$chat_session = $this->chat_session_user_list_view( $chat_session );
+			$send_button_colors = PSource_Chat_UI_Styles::send_button_colors();
 			$content = '';
 			$chat_title_size = '1.05rem';
 			if ( ! empty( $chat_session['box_font_size'] ) ) {
@@ -4516,8 +4521,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				align-items: center;
 				justify-content: center;
 				border-radius: 4px;
-				border: 1px solid #ccc;
-				background-color: #f5f5f5;
+				border: 1px solid ' . $send_button_colors['border'] . ';
+				background-color: ' . $send_button_colors['background'] . ';
 				cursor: pointer;
 				font-size: 18px;
 				font-weight: bold;
@@ -4525,8 +4530,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}';
 			
 			$content .= $CSS_prefix . ' div.psource-chat-input-wrapper button.psource-chat-send-button:hover {
-				background-color: #e8e8e8;
-				border-color: #999;
+				background-color: ' . $send_button_colors['hover_background'] . ';
+				border-color: ' . $send_button_colors['hover_border'] . ';
 			}';
 			
 			$content .= $CSS_prefix . ' div.psource-chat-input-wrapper button.psource-chat-send-button:active {
@@ -5369,7 +5374,8 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$chat_title_status = __( 'Geschlossen', 'psource-chat' );
 			}
 
-			$content .= '<div class="psource-chat-module-header-title">';
+			$availability = $this->chat_session_moderator_availability( $chat_session );
+			$content .= '<div class="psource-chat-module-header-title' . ( null !== $availability ? ' psource-chat-has-availability' : '' ) . '">';
 			if ( ( $chat_session['session_type'] == 'private' ) || ( $chat_session['session_type'] == 'site' ) || ( $chat_session['session_type'] == 'network-site' ) ) {
 				if ( $chat_session['session_type'] == 'private' ) {
 					$content .= '<a title="' . __( 'Privatchat', 'psource-chat' ) . '" href="#">';
@@ -5382,6 +5388,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 			$content .= '<span class="psource-chat-title-count"></span>';
 			$content .= '<span class="psource-chat-title-text">' . $chat_title . '</span>';
+			if ( null !== $availability ) {
+				$content .= $this->chat_session_moderator_availability_markup( $availability );
+			}
 
 			if ( ( $chat_session['session_type'] == 'private' ) || ( $chat_session['session_type'] == 'site' ) || ( $chat_session['session_type'] == 'network-site' ) ) {
 				$content .= '</a>';
@@ -5883,6 +5892,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					continue;
 				}
 				$chat_session = $this->chat_sessions[ $chat_id ];
+				$availability = $this->chat_session_check_moderator_availability( $chat_session );
+				if ( true !== $availability ) {
+					wp_send_json( array( 'errorStatus' => true, 'errorCode' => $availability->get_error_code(), 'chat_id' => $chat_id, 'errorText' => $availability->get_error_message() ) );
+				}
 				if ( $this->chat_session_current_ip_blocked( $chat_session ) ) {
 					$reply_data['errorStatus'] = true;
 					$reply_data['errorCode'] = 'ip_blocked';
@@ -6007,6 +6020,13 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					$chat_message = apply_filters( 'psource_chat_before_save_message', $chat_message, $chat_session );
 
 					$ret = $this->chat_session_send_message( $chat_message, $chat_session );
+					if ( is_wp_error( $ret ) ) {
+						$reply_data['errorStatus'] = true;
+						$reply_data['errorCode'] = $ret->get_error_code();
+						$reply_data['chat_id'] = $chat_id;
+						$reply_data['errorText'] = $ret->get_error_message();
+						wp_send_json( $reply_data );
+					}
 					if ( ! empty( $ret ) ) {
 						$reply_data['chat_messages'][ $chat_id ][ $chat_message_idx ] = true;
 					}
@@ -6234,6 +6254,12 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 				// Now process the meta information. Session Status, Deleted Row IDs and Session Users
 				$reply_data['sessions'][ $chat_id ]['meta'] = array();
+				$presence_updated = false;
+				if ( $this->chat_session_moderator_availability_enabled( $chat_session ) && $this->chat_session_current_moderator( $chat_session ) ) {
+					$chat_session['ip_address'] = $this->chat_auth['ip_address'];
+					$this->chat_session_users_update_polltime( $chat_session );
+					$presence_updated = true;
+				}
 
 				if ( ! isset( $this->chat_sessions_meta[ $chat_id ] ) ) {
 					$this->chat_sessions_meta[ $chat_id ] = $this->chat_session_get_meta( $chat_session );
@@ -6319,7 +6345,9 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 					$reply_data['sessions'][ $chat_id ]['global']               = $this->chat_session_update_global_log( $chat_session );
 					$reply_data['sessions'][ $chat_id ]['meta']['users-active'] = $users_active;
-					$this->chat_session_users_update_polltime( $chat_session );
+					if ( ! $presence_updated ) {
+						$this->chat_session_users_update_polltime( $chat_session );
+					}
 				}
 
 			}
@@ -7636,6 +7664,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$write_functions = array(
 				'chat_message_send',
 				'chat_messages_update',
+				'chat_availability_update',
 				'chat_messages_clear',
 				'chat_messages_archive',
 				'chat_session_moderate_status',
@@ -7662,7 +7691,7 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			}
 
 			if ( class_exists( 'PSource_Chat_Sanctions' ) && PSource_Chat_Sanctions::current_user_cannot_read()
-				&& in_array( $function, array( 'chat_init', 'chat_messages_update', 'chat_private_invite_get_users', 'chat_private_invite_add_user', 'chat_session_invite_private' ), true ) ) {
+				&& in_array( $function, array( 'chat_init', 'chat_messages_update', 'chat_availability_update', 'chat_private_invite_get_users', 'chat_private_invite_add_user', 'chat_session_invite_private' ), true ) ) {
 				wp_send_json_error( __( 'Dein Chat-Lesezugriff ist gesperrt.', 'psource-chat' ), 403 );
 			}
 
@@ -7686,6 +7715,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 
 				case 'chat_messages_update':
 					$this->chat_message_update();
+					break;
+
+				case 'chat_availability_update':
+					$this->chat_availability_update();
 					break;
 
 				case 'chat_meta_leave_private_session':
@@ -7836,6 +7869,11 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 				$content_tmp = $this->chat_box_header_container( $chat_session );
 				$content     = $this->chat_session_module_wrap( $chat_session, $content_tmp, 'psource-chat-module-header' );
 				$content .= $this->chat_session_sticky_message_module( $chat_session );
+			} else {
+				$availability = $this->chat_session_moderator_availability( $chat_session );
+				if ( null !== $availability ) {
+					$content .= '<div class="psource-chat-dashboard-availability">' . $this->chat_session_moderator_availability_markup( $availability ) . '</div>';
+				}
 			}
 
 			$content .= $this->chat_session_status_module( $chat_session );
@@ -8118,9 +8156,143 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		 *
 		 * @return    none
 		 */
+		/**
+		 * Whether this chat uses either of the moderator-presence settings.
+		 *
+		 * @param array $chat_session Stored chat settings.
+		 * @return bool
+		 */
+		function chat_session_moderator_availability_enabled( $chat_session ) {
+			return ! empty( $chat_session['session_type'] )
+				&& $chat_session['session_type'] !== 'private'
+				&& empty( $chat_session['access_provider'] )
+				&& ( ( isset( $chat_session['session_status_auto_close'] ) && $chat_session['session_status_auto_close'] === 'yes' )
+					|| ( isset( $chat_session['box_input_moderator_hide'] ) && $chat_session['box_input_moderator_hide'] === 'enabled' ) );
+		}
+
+		/**
+		 * @param array $chat_session Stored chat settings.
+		 * @return bool
+		 */
+		function chat_session_current_moderator( $chat_session ) {
+			return isset( $this->chat_auth['type'] ) && $this->chat_auth['type'] === 'wordpress'
+				&& psource_chat_is_moderator( $chat_session );
+		}
+
+		/**
+		 * @param array $chat_session Stored chat settings.
+		 * @return int Presence lifetime in seconds.
+		 */
+		function chat_session_moderator_presence_timeout( $chat_session ) {
+			return max( 20,
+				3 * (int) $this->get_option( 'session_poll_interval_meta', 'global' ),
+				3 * (int) $this->get_option( 'session_poll_interval_messages', 'global' ) );
+		}
+
+		/**
+		 * Presence markers distinguish session types, which the users table does not.
+		 *
+		 * @param array  $chat_session Stored chat settings.
+		 * @param string $auth_hash Authenticated chat user.
+		 * @return string
+		 */
+		function chat_session_moderator_presence_key( $chat_session, $auth_hash ) {
+			return 'ps_chat_mod_' . md5( wp_json_encode( array( $chat_session['blog_id'], $chat_session['id'], $chat_session['session_type'], $auth_hash ) ) );
+		}
+
+		/**
+		 * @param array $availability Derived status and display text.
+		 * @return string
+		 */
+		function chat_session_moderator_availability_markup( $availability ) {
+			return '<span class="psource-chat-moderator-availability" role="status" aria-live="polite" data-error-message="' . esc_attr__( 'Chat-Verfügbarkeit vorübergehend nicht prüfbar.', 'psource-chat' ) . '" data-state="' . esc_attr( $availability['state'] ) . '">' . esc_html( $availability['message'] ) . '</span>';
+		}
+
+		/**
+		 * Derive availability without changing the manually stored session status.
+		 *
+		 * @param array $chat_session Stored chat settings.
+		 * @return array|null Status and display message, or null when not configured.
+		 */
+		function chat_session_moderator_availability( $chat_session ) {
+			global $wpdb;
+			if ( ! $this->chat_session_moderator_availability_enabled( $chat_session ) ) {
+				return null;
+			}
+			if ( $this->chat_session_get_meta( $chat_session, 'session_status' ) === 'closed' ) {
+				return array( 'state' => 'closed', 'message' => __( 'Chat geschlossen', 'psource-chat' ) );
+			}
+			$hashes = $wpdb->get_col( $wpdb->prepare(
+				"SELECT auth_hash FROM " . PSOURCE_Chat::tablename( 'users' ) . " WHERE blog_id=%d AND chat_id=%s AND user_type='wordpress' AND last_polled >= TIMESTAMPADD(SECOND, -%d, NOW())",
+				$chat_session['blog_id'], $chat_session['id'], $this->chat_session_moderator_presence_timeout( $chat_session )
+			) );
+			if ( $wpdb->last_error || ! is_array( $hashes ) ) {
+				error_log( 'PS Chat: moderator presence lookup failed: ' . $wpdb->last_error );
+				return array( 'state' => 'error', 'message' => __( 'Chat-Verfügbarkeit vorübergehend nicht prüfbar.', 'psource-chat' ) );
+			}
+			foreach ( $hashes as $auth_hash ) {
+				$marker = get_site_transient( $this->chat_session_moderator_presence_key( $chat_session, $auth_hash ) );
+				if ( $wpdb->last_error ) {
+					error_log( 'PS Chat: moderator presence marker lookup failed: ' . $wpdb->last_error );
+					return array( 'state' => 'error', 'message' => __( 'Chat-Verfügbarkeit vorübergehend nicht prüfbar.', 'psource-chat' ) );
+				}
+				if ( $marker === 'active' ) {
+					$message = ! empty( $chat_session['box_input_moderator_available_label'] ) && is_string( $chat_session['box_input_moderator_available_label'] )
+						? wp_strip_all_tags( $chat_session['box_input_moderator_available_label'] )
+						: __( 'Moderator verfügbar', 'psource-chat' );
+					if ( trim( $message ) === '' ) {
+						$message = __( 'Moderator verfügbar', 'psource-chat' );
+					}
+					return array( 'state' => 'available', 'message' => $message );
+				}
+			}
+			$message = ! empty( $chat_session['box_input_moderator_hide_label'] ) && is_string( $chat_session['box_input_moderator_hide_label'] )
+				? wp_strip_all_tags( $chat_session['box_input_moderator_hide_label'] )
+				: __( 'Warte auf Moderator', 'psource-chat' );
+			if ( trim( $message ) === '' ) {
+				$message = __( 'Warte auf Moderator', 'psource-chat' );
+			}
+			return array( 'state' => 'waiting', 'message' => $message );
+		}
+
+		/**
+		 * Check write access for chats using moderator-dependent availability.
+		 *
+		 * @param array $chat_session Stored chat settings.
+		 * @return true|WP_Error
+		 */
+		function chat_session_check_moderator_availability( $chat_session ) {
+			if ( ! $this->chat_session_moderator_availability_enabled( $chat_session ) || $this->chat_session_current_moderator( $chat_session ) ) {
+				return true;
+			}
+			$status = $this->chat_session_moderator_availability( $chat_session );
+			if ( $status['state'] !== 'available' ) {
+				return new WP_Error( 'moderator_unavailable', $status['message'], array( 'status' => 403 ) );
+			}
+			return true;
+		}
+
+		/**
+		 * Refresh only the visible availability of minimized chats.
+		 */
+		function chat_availability_update() {
+			$reply = array( 'errorStatus' => false, 'sessions' => array() );
+			foreach ( $this->chat_sessions as $chat_id => $chat_session ) {
+				$status = $this->chat_session_moderator_availability( $chat_session );
+				if ( null !== $status ) {
+					$reply['sessions'][ $chat_id ] = array( 'meta' => array( 'moderator-availability' => $status ) );
+				}
+			}
+			wp_send_json( $reply );
+		}
+
 		function chat_session_update_meta_log( $chat_session, $meta_data = array() ) {
 			global $wpdb;
 
+			$availability = $this->chat_session_moderator_availability( $chat_session );
+			if ( null !== $availability ) {
+				$meta_data['moderator-availability'] = $availability;
+			}
 			if ( class_exists( 'PSource_Chat_Sanctions' ) ) {
 				$visibility = PSource_Chat_Sanctions::visibility_token();
 				$meta_data['mute-visibility'] = is_wp_error( $visibility ) ? 'unavailable' : $visibility;
@@ -8196,22 +8368,46 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 			$user_hash       = trim( $this->chat_auth['auth_hash'] );
 			$user_ip_address = trim( $chat_session['ip_address'] );
 			$user_type       = trim( $this->chat_auth['type'] );
-			$user_moderator  = trim( $chat_session['moderator'] );
-			if ( $user_moderator != "yes" ) {
-				$user_moderator = "no";
-			}
+			$managed_availability = $this->chat_session_moderator_availability_enabled( $chat_session );
+			$user_moderator = $managed_availability
+				? ( $this->chat_session_current_moderator( $chat_session ) ? 'yes' : 'no' )
+				: ( isset( $chat_session['moderator'] ) && $chat_session['moderator'] === 'yes' ? 'yes' : 'no' );
 
 			if ( ( isset( $user_name ) ) && ( strlen( $user_name ) ) ) {
-				$sql_str = $wpdb->prepare( "INSERT INTO " . PSOURCE_Chat::tablename( 'users' ) .
+				$sql = "INSERT INTO " . PSOURCE_Chat::tablename( 'users' ) .
 				                           " (blog_id, chat_id, auth_hash, name, avatar, moderator, last_polled, entered, ip_address, user_type)
 			VALUES(%d, %s, %s, %s, %s, %s, NOW(), NOW(), %s, %s)
-			ON DUPLICATE KEY UPDATE last_polled = NOW(), avatar = %s;",
-					$blog_id, $chat_id, $user_hash, $user_name, $user_avatar, $user_moderator, $user_ip_address, $user_type, $user_avatar );
+			ON DUPLICATE KEY UPDATE last_polled = NOW(), avatar = %s";
+				$args = array( $blog_id, $chat_id, $user_hash, $user_name, $user_avatar, $user_moderator, $user_ip_address, $user_type, $user_avatar );
+				if ( $managed_availability ) {
+					$sql .= ', moderator = %s, user_type = %s';
+					$args[] = $user_moderator;
+					$args[] = $user_type;
+				}
+				$sql_str = $wpdb->prepare( $sql, $args );
 				//log_chat_message(__FUNCTION__ .": [". $sql_str ."]");
 
 				//echo "sql_str=[". $sql_str ."]<br />";
 
-				$wpdb->get_results( $sql_str );
+				$result = $wpdb->query( $sql_str );
+				if ( $result === false ) {
+					error_log( 'PS Chat: presence update failed: ' . $wpdb->last_error );
+					return;
+				}
+				if ( $managed_availability && $user_type === 'wordpress' ) {
+					$key = $this->chat_session_moderator_presence_key( $chat_session, $user_hash );
+					if ( $user_moderator === 'yes' ) {
+						$stored = set_site_transient( $key, 'active', $this->chat_session_moderator_presence_timeout( $chat_session ) );
+						if ( ! $stored && get_site_transient( $key ) !== 'active' ) {
+							error_log( 'PS Chat: moderator presence marker could not be stored.' );
+						}
+					} else {
+						delete_site_transient( $key );
+						if ( get_site_transient( $key ) === 'active' ) {
+							error_log( 'PS Chat: moderator presence marker could not be revoked.' );
+						}
+					}
+				}
 			}
 
 			return;
@@ -8316,10 +8512,16 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 					$chat_delete_threshold = 20;
 				}
 
-				$sql_str = $wpdb->prepare( "DELETE FROM " . PSOURCE_Chat::tablename( 'users' ) . " WHERE chat_id=%s AND
-			last_polled < TIMESTAMPADD(SECOND, -" . $chat_delete_threshold . ", NOW());", $chat_session['id'] );
+				// Chat types share user rows, so another type's cleanup must also preserve recent WordPress presence.
+				$presence_timeout = $this->chat_session_moderator_presence_timeout( $chat_session );
+				$sql_str = $wpdb->prepare( "DELETE FROM " . PSOURCE_Chat::tablename( 'users' ) . " WHERE chat_id=%s AND blog_id=%d AND
+			last_polled < TIMESTAMPADD(SECOND, -%d, NOW()) AND
+			(user_type <> 'wordpress' OR last_polled < TIMESTAMPADD(SECOND, -%d, NOW()));",
+					$chat_session['id'], $chat_session['blog_id'], $chat_delete_threshold, $presence_timeout );
 				//log_chat_message(__FUNCTION__ .": [". $sql_str ."]");
-				$wpdb->query( $sql_str );
+				if ( $wpdb->query( $sql_str ) === false ) {
+					error_log( 'PS Chat: user presence cleanup failed: ' . $wpdb->last_error );
+				}
 
 
 				$sql_str = $wpdb->prepare( "SELECT * FROM " . PSOURCE_Chat::tablename( 'users' ) . " WHERE chat_id=%s AND blog_id=%d AND last_polled > TIMESTAMPADD(SECOND, -%d, NOW()) ORDER BY name ASC", $chat_session['id'], $chat_session['blog_id'], $chat_delete_threshold );
@@ -8681,6 +8883,10 @@ if ( ! class_exists( 'PSOURCE_Chat' ) ) {
 		function chat_session_send_message( $message, $chat_session ) {
 			global $wpdb;
 
+			$availability = $this->chat_session_check_moderator_availability( $chat_session );
+			if ( true !== $availability ) {
+				return $availability;
+			}
 			if ( $this->chat_session_current_ip_blocked( $chat_session ) || $this->chat_session_current_user_blocked( $chat_session ) ) {
 				return false;
 			}

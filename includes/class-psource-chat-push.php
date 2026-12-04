@@ -57,8 +57,14 @@ class PSource_Chat_Push {
 		if ( isset( self::$registered[ $blog_id ][ $id ] ) ) {
 			return;
 		}
+		$active = is_multisite() ? get_site_option( 'active_sitewide_plugins', array() ) : array();
+		$shared = in_array( $session['kind'], array( 'invitation', 'private', 'network_site' ), true )
+			|| ( $session['kind'] === 'dashboard' && ! empty( $session['network'] ) );
+		$network_scope = $shared && ( ! is_multisite() || ( is_array( $active )
+			&& isset( $active[ plugin_basename( dirname( __DIR__ ) . '/psource-chat.php' ) ] ) ) );
 		$result = psource_push_management_register_channel( $id, array(
 			'label' => $label,
+			'scope' => $network_scope ? 'network' : 'site',
 			'authorize' => function ( $user_id, $context, $phase ) use ( $session ) {
 				return PSource_Chat_Push::authorize( $user_id, $context, $phase, $session );
 			},

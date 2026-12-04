@@ -34,6 +34,8 @@ const psource_chat = {
     chat_session_get_session_by_id() { return session; },
     chat_session_ensure_rest_token() { return { done(callback) { callback(); } }; },
     chat_session_get_rest_headers() { return {}; },
+    chat_session_availability_error() {},
+    mobile_grouping_update_availability() {},
     chat_session_process_rows(chat, incoming) { rows.push(...Object.values(incoming)); return false; },
     chat_session_click_avatar_row() {},
     chat_session_admin_row_actions() {},

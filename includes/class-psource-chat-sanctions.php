@@ -13,7 +13,9 @@ class PSource_Chat_Sanctions {
 		add_filter( 'psource_chat_session_access', array( __CLASS__, 'filter_session_access' ), 100, 2 );
 		add_action( 'admin_notices', array( __CLASS__, 'schema_notice' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
 		add_action( 'admin_post_psource_chat_sanction_save', array( __CLASS__, 'save_from_admin' ) );
+		add_action( 'admin_post_psource_chat_sanction_edit', array( __CLASS__, 'edit_from_admin' ) );
 		add_action( 'admin_post_psource_chat_sanction_remove', array( __CLASS__, 'remove_from_admin' ) );
 		add_action( 'admin_post_psource_chat_sanction_remove_ip', array( __CLASS__, 'remove_ip_from_admin' ) );
 		add_action( 'admin_post_psource_chat_moderation_policy', array( __CLASS__, 'save_policy' ) );
@@ -274,13 +276,14 @@ class PSource_Chat_Sanctions {
 	/**
 	 * @return true|WP_Error
 	 */
-	public static function save_ip( $ip, $kind, $minutes, $read_denied, $reason ) {
+	public static function save_ip( $ip, $kind, $minutes, $read_denied, $reason, $retained_expiry = null ) {
 		global $wpdb, $psource_chat;
 		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
 			return new WP_Error( 'sanctions_unavailable', __( 'Die Sperrverwaltung ist nicht verfügbar.', 'psource-chat' ) );
 		}
 		if ( ! is_string( $ip ) || ! filter_var( $ip, FILTER_VALIDATE_IP )
-			|| ! in_array( $kind, array( 'mute', 'ban' ), true ) || ! is_int( $minutes ) || $minutes < 0 || ( $minutes === 0 && $kind !== 'ban' ) || $minutes > 5256000 ) {
+			|| ! in_array( $kind, array( 'mute', 'ban' ), true ) || ! is_int( $minutes ) || $minutes < 0 || ( $minutes === 0 && $kind !== 'ban' ) || $minutes > 5256000
+			|| ( $retained_expiry !== null && ( ! is_int( $retained_expiry ) || $retained_expiry < 0 || ( $retained_expiry === 0 && $kind !== 'ban' ) ) ) ) {
 			return new WP_Error( 'invalid_sanction', __( 'IP-Adresse oder Sperrdauer sind ungültig.', 'psource-chat' ) );
 		}
 		$ip = inet_ntop( inet_pton( $ip ) );
@@ -295,7 +298,7 @@ class PSource_Chat_Sanctions {
 		$result = $wpdb->query( $wpdb->prepare(
 			'INSERT INTO ' . self::table() . ' (blog_id,user_id,ip_address,kind,read_denied,expires_at,created_by,updated_at,reason) VALUES (%d,0,%s,%s,%d,%d,%d,%d,%s) ON DUPLICATE KEY UPDATE kind=VALUES(kind),read_denied=VALUES(read_denied),expires_at=VALUES(expires_at),created_by=VALUES(created_by),updated_at=VALUES(updated_at),reason=VALUES(reason)',
 			get_current_blog_id(), $ip, $kind, $kind === 'ban' && $read_denied ? 1 : 0,
-			$minutes === 0 ? 0 : $now + $minutes * 60, get_current_user_id(), $now, $reason
+			$retained_expiry !== null ? $retained_expiry : ( $minutes === 0 ? 0 : $now + $minutes * 60 ), get_current_user_id(), $now, $reason
 		) );
 		if ( $result === false ) {
 			error_log( 'PS Chat: IP sanction save failed: ' . $wpdb->last_error );
@@ -343,13 +346,14 @@ class PSource_Chat_Sanctions {
 	 *
 	 * @return true|WP_Error
 	 */
-	public static function save( $user_id, $kind, $minutes, $read_denied, $reason ) {
+	public static function save( $user_id, $kind, $minutes, $read_denied, $reason, $retained_expiry = null ) {
 		global $wpdb, $psource_chat;
 		if ( get_site_option( 'psource_chat_sanctions_schema' ) !== self::SCHEMA_VERSION ) {
 			return new WP_Error( 'sanctions_unavailable', __( 'Die Sperrverwaltung ist nicht verfügbar.', 'psource-chat' ) );
 		}
 		if ( ! is_int( $user_id ) || ! is_int( $minutes ) || ! $user_id || ! get_userdata( $user_id ) || $user_id === get_current_user_id()
-			|| ! in_array( $kind, array( 'mute', 'ban' ), true ) || $minutes < 0 || ( $minutes === 0 && $kind !== 'ban' ) || $minutes > 5256000 ) {
+			|| ! in_array( $kind, array( 'mute', 'ban' ), true ) || $minutes < 0 || ( $minutes === 0 && $kind !== 'ban' ) || $minutes > 5256000
+			|| ( $retained_expiry !== null && ( ! is_int( $retained_expiry ) || $retained_expiry < 0 || ( $retained_expiry === 0 && $kind !== 'ban' ) ) ) ) {
 			return new WP_Error( 'invalid_sanction', __( 'Benutzer oder Sperrdauer sind ungültig.', 'psource-chat' ) );
 		}
 		if ( isset( $psource_chat ) && $psource_chat->chat_session_user_allowed( $user_id ) ) {
@@ -359,7 +363,7 @@ class PSource_Chat_Sanctions {
 		$result = $wpdb->query( $wpdb->prepare(
 			'INSERT INTO ' . self::table() . ' (blog_id,user_id,kind,read_denied,expires_at,created_by,updated_at,reason) VALUES (%d,%d,%s,%d,%d,%d,%d,%s) ON DUPLICATE KEY UPDATE kind=VALUES(kind),read_denied=VALUES(read_denied),expires_at=VALUES(expires_at),created_by=VALUES(created_by),updated_at=VALUES(updated_at),reason=VALUES(reason)',
 			get_current_blog_id(), $user_id, $kind, $kind === 'ban' && $read_denied ? 1 : 0,
-			$minutes === 0 ? 0 : $now + $minutes * 60, get_current_user_id(), $now, $reason
+			$retained_expiry !== null ? $retained_expiry : ( $minutes === 0 ? 0 : $now + $minutes * 60 ), get_current_user_id(), $now, $reason
 		) );
 		if ( $result === false ) {
 			error_log( 'PS Chat: sanction save failed: ' . $wpdb->last_error );
@@ -371,6 +375,16 @@ class PSource_Chat_Sanctions {
 
 	public static function admin_menu() {
 		add_submenu_page( 'chat_settings_panel', __( 'Chat-Sperren', 'psource-chat' ), __( 'Chat-Sperren', 'psource-chat' ), 'manage_options', 'psource-chat-sanctions', array( __CLASS__, 'admin_page' ) );
+	}
+
+	public static function admin_assets() {
+		if ( ! isset( $_GET['page'] ) || $_GET['page'] !== 'psource-chat-sanctions' || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$root = dirname( __DIR__ );
+		$plugin = $root . '/psource-chat.php';
+		wp_enqueue_style( 'psource-chat-sanctions-admin', plugins_url( 'css/psource-chat-sanctions-admin.css', $plugin ), array(), filemtime( $root . '/css/psource-chat-sanctions-admin.css' ) );
+		wp_enqueue_script( 'psource-chat-sanctions-admin', plugins_url( 'js/psource-chat-sanctions-admin.js', $plugin ), array(), filemtime( $root . '/js/psource-chat-sanctions-admin.js' ), true );
 	}
 
 	private static function admin_redirect( $notice ) {
@@ -388,6 +402,53 @@ class PSource_Chat_Sanctions {
 		$minutes = isset( $_POST['minutes'] ) && is_string( $_POST['minutes'] ) && preg_match( '/^(?:0|[1-9][0-9]{0,6})$/D', $_POST['minutes'] ) ? (int) $_POST['minutes'] : -1;
 		$reason = isset( $_POST['reason'] ) && is_string( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : '';
 		$result = self::save( $user_id, $kind, $minutes, ! empty( $_POST['read_denied'] ), $reason );
+		if ( is_wp_error( $result ) ) {
+			wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => 400, 'back_link' => true ) );
+		}
+		self::admin_redirect( 'saved' );
+	}
+
+	public static function edit_from_admin() {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung.', 'psource-chat' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'psource_chat_sanction_edit' );
+		$target = isset( $_POST['target'] ) && is_string( $_POST['target'] ) ? wp_unslash( $_POST['target'] ) : '';
+		$user_id = isset( $_POST['user_id'] ) && is_string( $_POST['user_id'] ) && preg_match( '/^[1-9][0-9]*$/D', $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0;
+		$ip = isset( $_POST['ip_address'] ) && is_string( $_POST['ip_address'] ) ? wp_unslash( $_POST['ip_address'] ) : '';
+		if ( $target === 'user' && $user_id ) {
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT expires_at FROM ' . self::table() . " WHERE blog_id=%d AND user_id=%d AND ip_address=''", get_current_blog_id(), $user_id ), ARRAY_A );
+		} elseif ( $target === 'ip' && filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			$ip = inet_ntop( inet_pton( $ip ) );
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT expires_at FROM ' . self::table() . ' WHERE blog_id=%d AND user_id=0 AND ip_address=%s', get_current_blog_id(), $ip ), ARRAY_A );
+		} else {
+			wp_die( esc_html__( 'Das Sperrziel ist ungültig.', 'psource-chat' ), '', array( 'response' => 400, 'back_link' => true ) );
+		}
+		if ( $wpdb->last_error ) {
+			error_log( 'PS Chat: sanction edit lookup failed: ' . $wpdb->last_error );
+			wp_die( esc_html__( 'Die Sperre konnte nicht geladen werden.', 'psource-chat' ), '', array( 'response' => 500, 'back_link' => true ) );
+		}
+		if ( ! $row ) {
+			wp_die( esc_html__( 'Diese Sperre existiert nicht mehr.', 'psource-chat' ), '', array( 'response' => 404, 'back_link' => true ) );
+		}
+		$kind = isset( $_POST['kind'] ) && is_string( $_POST['kind'] ) ? sanitize_key( wp_unslash( $_POST['kind'] ) ) : '';
+		$mode = isset( $_POST['duration_mode'] ) && is_string( $_POST['duration_mode'] ) ? wp_unslash( $_POST['duration_mode'] ) : '';
+		$retained_expiry = null;
+		if ( $mode === 'keep' ) {
+			$retained_expiry = (int) $row['expires_at'];
+			$minutes = $retained_expiry === 0 ? 0 : 1;
+		} elseif ( $mode === 'permanent' ) {
+			$minutes = 0;
+		} elseif ( $mode === 'custom' && isset( $_POST['minutes'] ) && is_string( $_POST['minutes'] ) && preg_match( '/^[1-9][0-9]{0,6}$/D', $_POST['minutes'] ) ) {
+			$minutes = (int) $_POST['minutes'];
+		} else {
+			wp_die( esc_html__( 'Bitte eine gültige Sperrdauer wählen.', 'psource-chat' ), '', array( 'response' => 400, 'back_link' => true ) );
+		}
+		$reason = isset( $_POST['reason'] ) && is_string( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$result = $target === 'user'
+			? self::save( $user_id, $kind, $minutes, ! empty( $_POST['read_denied'] ), $reason, $retained_expiry )
+			: self::save_ip( $ip, $kind, $minutes, ! empty( $_POST['read_denied'] ), $reason, $retained_expiry );
 		if ( is_wp_error( $result ) ) {
 			wp_die( esc_html( $result->get_error_message() ), '', array( 'response' => 400, 'back_link' => true ) );
 		}
@@ -435,46 +496,93 @@ class PSource_Chat_Sanctions {
 			error_log( 'PS Chat: sanctions list failed: ' . $wpdb->last_error );
 			wp_die( esc_html__( 'Die Sperrliste konnte nicht geladen werden.', 'psource-chat' ) );
 		}
+		$now = time();
+		$counts = array( 'active' => 0, 'mute' => 0, 'ban' => 0, 'expired' => 0 );
+		foreach ( $rows as $row ) {
+			if ( (int) $row->expires_at !== 0 && (int) $row->expires_at <= $now ) {
+				++$counts['expired'];
+			} else {
+				++$counts['active'];
+				if ( isset( $counts[ $row->kind ] ) ) {
+					++$counts[ $row->kind ];
+				}
+			}
+		}
 		?>
-		<div class="wrap">
+		<div class="wrap psource-sanctions-admin">
 			<h1><?php esc_html_e( 'Chat-Sperren', 'psource-chat' ); ?></h1>
-			<p><?php esc_html_e( 'Diese Sperren gelten nur für diese Website, auch für den gemeinsamen Netzwerk-Chat.', 'psource-chat' ); ?></p>
-			<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=chat_settings_panel_global#psource_chat_blocked_ip_addresses_panel' ) ); ?>"><?php esc_html_e( 'Vorhandene IP- und E-Mail-Sperrlisten verwalten', 'psource-chat' ); ?></a></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="psource_chat_moderation_policy">
-				<?php wp_nonce_field( 'psource_chat_moderation_policy' ); ?>
-				<label for="psource-chat-mute-visibility"><?php esc_html_e( 'Stufe für Stummschaltungen', 'psource-chat' ); ?></label>
-				<select id="psource-chat-mute-visibility" name="mute_visibility">
-					<option value="block" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'block' ); ?>><?php esc_html_e( 'Schreiben sperren', 'psource-chat' ); ?></option>
-					<option value="hide" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'hide' ); ?>><?php esc_html_e( 'Schreiben sperren und vorhandene Nachrichten bis zur Aufhebung ausblenden', 'psource-chat' ); ?></option>
-				</select>
-				<?php submit_button( __( 'Moderationsstufe speichern', 'psource-chat' ), 'secondary', 'submit', false ); ?>
-			</form>
+			<p class="psource-sanctions-intro"><?php esc_html_e( 'Verwalte Stummschaltungen und Sperren dieser Website. Sie gelten hier auch im gemeinsamen Netzwerk-Chat.', 'psource-chat' ); ?></p>
 			<?php if ( isset( $_GET['notice'] ) && in_array( $_GET['notice'], array( 'saved', 'removed' ), true ) ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Die Sperrliste wurde aktualisiert.', 'psource-chat' ); ?></p></div>
 			<?php endif; ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="psource_chat_sanction_save">
-				<?php wp_nonce_field( 'psource_chat_sanction_save' ); ?>
-				<p><label><?php esc_html_e( 'WordPress-Benutzer-ID', 'psource-chat' ); ?> <input type="number" name="user_id" min="1" required></label></p>
-				<p><label><?php esc_html_e( 'Maßnahme', 'psource-chat' ); ?> <select name="kind"><option value="mute"><?php esc_html_e( 'Stummschalten', 'psource-chat' ); ?></option><option value="ban"><?php esc_html_e( 'Bannen', 'psource-chat' ); ?></option></select></label></p>
-				<p><label><?php esc_html_e( 'Dauer in Minuten (0 für dauerhaften Bann)', 'psource-chat' ); ?> <input type="number" name="minutes" min="0" max="5256000" required></label></p>
-				<p><label><input type="checkbox" name="read_denied" value="1"> <?php esc_html_e( 'Beim Bann auch Lesezugriff sperren', 'psource-chat' ); ?></label></p>
-				<p><label><?php esc_html_e( 'Interner Grund', 'psource-chat' ); ?><br><textarea name="reason" rows="3" cols="50"></textarea></label></p>
-				<?php submit_button( __( 'Sperre speichern', 'psource-chat' ) ); ?>
-			</form>
-			<h2><?php esc_html_e( 'Sperrliste', 'psource-chat' ); ?></h2>
-			<table class="widefat striped"><thead><tr>
+			<div class="psource-sanctions-stats" aria-label="<?php esc_attr_e( 'Übersicht der Sperren', 'psource-chat' ); ?>">
+				<?php foreach ( array( 'active' => __( 'Aktive Maßnahmen', 'psource-chat' ), 'mute' => __( 'Stummschaltungen', 'psource-chat' ), 'ban' => __( 'Banns', 'psource-chat' ), 'expired' => __( 'Abgelaufen', 'psource-chat' ) ) as $filter => $label ) : ?>
+					<a class="psource-sanctions-stat" href="#psource-sanctions-list" data-sanction-filter="<?php echo esc_attr( $filter ); ?>"><span><?php echo esc_html( $label ); ?></span><strong><?php echo esc_html( $counts[ $filter ] ); ?></strong></a>
+				<?php endforeach; ?>
+			</div>
+			<nav class="psource-sanctions-toolbar" aria-label="<?php esc_attr_e( 'Schnellzugriffe', 'psource-chat' ); ?>">
+				<a class="button button-primary" href="#psource-sanction-new" data-open-details><?php esc_html_e( 'Neue Sperre', 'psource-chat' ); ?></a>
+				<a class="button" href="#psource-sanction-policy" data-open-details><?php esc_html_e( 'Moderationsstufe', 'psource-chat' ); ?></a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'users.php' ) ); ?>"><?php esc_html_e( 'Benutzerverwaltung', 'psource-chat' ); ?></a>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=chat_settings_panel_global#psource_chat_blocked_ip_addresses_panel' ) ); ?>"><?php esc_html_e( 'IP- und E-Mail-Sperrlisten', 'psource-chat' ); ?></a>
+			</nav>
+			<details id="psource-sanction-new" class="psource-sanctions-panel" open>
+				<summary><?php esc_html_e( 'Neue Kontosperre', 'psource-chat' ); ?></summary>
+				<p class="description"><?php esc_html_e( 'Gäste können über ihre Nachricht anhand der überprüften IP-Adresse gesperrt werden.', 'psource-chat' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="psource-sanctions-form">
+					<input type="hidden" name="action" value="psource_chat_sanction_save">
+					<?php wp_nonce_field( 'psource_chat_sanction_save' ); ?>
+					<label><?php esc_html_e( 'WordPress-Benutzer-ID', 'psource-chat' ); ?><input type="number" name="user_id" min="1" required></label>
+					<label><?php esc_html_e( 'Maßnahme', 'psource-chat' ); ?><select name="kind"><option value="mute"><?php esc_html_e( 'Stummschalten', 'psource-chat' ); ?></option><option value="ban"><?php esc_html_e( 'Bannen', 'psource-chat' ); ?></option></select></label>
+					<label><?php esc_html_e( 'Dauer in Minuten (0 für dauerhaften Bann)', 'psource-chat' ); ?><input type="number" name="minutes" min="0" max="5256000" required></label>
+					<label class="psource-sanctions-check"><input type="checkbox" name="read_denied" value="1"> <?php esc_html_e( 'Beim Bann auch Lesezugriff sperren', 'psource-chat' ); ?></label>
+					<label><?php esc_html_e( 'Interner Grund', 'psource-chat' ); ?><textarea name="reason" rows="3"></textarea></label>
+					<?php submit_button( __( 'Sperre speichern', 'psource-chat' ) ); ?>
+				</form>
+			</details>
+			<details id="psource-sanction-policy" class="psource-sanctions-panel">
+				<summary><?php esc_html_e( 'Moderationsstufe für Stummschaltungen', 'psource-chat' ); ?></summary>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="psource-sanctions-form">
+					<input type="hidden" name="action" value="psource_chat_moderation_policy">
+					<?php wp_nonce_field( 'psource_chat_moderation_policy' ); ?>
+					<label for="psource-chat-mute-visibility"><?php esc_html_e( 'Wirkung der Stummschaltung', 'psource-chat' ); ?>
+						<select id="psource-chat-mute-visibility" name="mute_visibility">
+							<option value="block" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'block' ); ?>><?php esc_html_e( 'Schreiben sperren', 'psource-chat' ); ?></option>
+							<option value="hide" <?php selected( get_option( 'psource_chat_mute_visibility', 'block' ), 'hide' ); ?>><?php esc_html_e( 'Schreiben sperren und vorhandene Nachrichten bis zur Aufhebung ausblenden', 'psource-chat' ); ?></option>
+						</select>
+					</label>
+					<?php submit_button( __( 'Moderationsstufe speichern', 'psource-chat' ), 'secondary' ); ?>
+				</form>
+			</details>
+			<section id="psource-sanctions-list" class="psource-sanctions-panel">
+			<div class="psource-sanctions-list-header">
+				<div><h2><?php esc_html_e( 'Sperrliste', 'psource-chat' ); ?></h2><p class="description"><?php esc_html_e( 'Aktive und abgelaufene Maßnahmen dieser Website.', 'psource-chat' ); ?></p></div>
+				<div class="psource-sanctions-search" hidden><label for="psource-sanctions-search"><?php esc_html_e( 'Sperrliste durchsuchen', 'psource-chat' ); ?></label><input type="search" id="psource-sanctions-search"></div>
+			</div>
+			<div class="psource-sanctions-filters" hidden>
+				<button class="button" type="button" data-sanction-filter="all" aria-pressed="true"><?php esc_html_e( 'Alle', 'psource-chat' ); ?></button>
+				<button class="button" type="button" data-sanction-filter="active" aria-pressed="false"><?php esc_html_e( 'Aktiv', 'psource-chat' ); ?></button>
+				<button class="button" type="button" data-sanction-filter="expired" aria-pressed="false"><?php esc_html_e( 'Abgelaufen', 'psource-chat' ); ?></button>
+			</div>
+			<div class="psource-sanctions-table-wrap"><table class="widefat striped"><thead><tr>
 				<th><?php esc_html_e( 'Benutzer', 'psource-chat' ); ?></th><th><?php esc_html_e( 'Maßnahme', 'psource-chat' ); ?></th><th><?php esc_html_e( 'Lesezugriff', 'psource-chat' ); ?></th><th><?php esc_html_e( 'Ablauf', 'psource-chat' ); ?></th><th><?php esc_html_e( 'Grund', 'psource-chat' ); ?></th><th><?php esc_html_e( 'Aktion', 'psource-chat' ); ?></th>
 			</tr></thead><tbody>
-			<?php foreach ( $rows as $row ) : $user = $row->user_id ? get_userdata( $row->user_id ) : false; ?>
-				<tr>
-					<td><?php echo ! $row->user_id ? esc_html( sprintf( __( 'Gast-IP: %s', 'psource-chat' ), $row->ip_address ) ) : ( $user ? esc_html( $user->display_name . ' (#' . $row->user_id . ')' ) : esc_html( sprintf( __( 'WordPress-Konto gelöscht (#%d)', 'psource-chat' ), $row->user_id ) ) ); ?></td>
-					<td><?php echo esc_html( $row->kind === 'ban' ? __( 'Bann', 'psource-chat' ) : __( 'Stummschaltung', 'psource-chat' ) ); ?></td>
+			<?php foreach ( $rows as $row ) :
+				$user = $row->user_id ? get_userdata( $row->user_id ) : false;
+				$name = ! $row->user_id ? sprintf( __( 'Gast-IP: %s', 'psource-chat' ), $row->ip_address ) : ( $user ? $user->display_name . ' (#' . $row->user_id . ')' : sprintf( __( 'WordPress-Konto gelöscht (#%d)', 'psource-chat' ), $row->user_id ) );
+				$expired = (int) $row->expires_at !== 0 && (int) $row->expires_at <= $now;
+				?>
+				<tr data-sanction-row data-kind="<?php echo esc_attr( $row->kind ); ?>" data-status="<?php echo $expired ? 'expired' : 'active'; ?>">
+					<td><strong><?php echo esc_html( $name ); ?></strong></td>
+					<td><span class="psource-sanctions-badge <?php echo $expired ? 'is-expired' : ( $row->kind === 'ban' ? 'is-ban' : 'is-mute' ); ?>"><?php echo esc_html( $row->kind === 'ban' ? __( 'Bann', 'psource-chat' ) : __( 'Stummschaltung', 'psource-chat' ) ); ?></span><?php if ( $expired ) : ?> <span class="psource-sanctions-expired"><?php esc_html_e( 'Abgelaufen', 'psource-chat' ); ?></span><?php endif; ?></td>
 					<td><?php echo esc_html( $row->read_denied ? __( 'Gesperrt', 'psource-chat' ) : __( 'Erlaubt', 'psource-chat' ) ); ?></td>
-					<td><?php if ( (int) $row->expires_at === 0 ) : echo esc_html__( 'Dauerhaft', 'psource-chat' ); else : echo esc_html( function_exists( 'wp_date' ) ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $row->expires_at ) : date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $row->expires_at + (int) ( get_option( 'gmt_offset' ) * 3600 ) ) ); if ( (int) $row->expires_at <= time() ) echo ' (' . esc_html__( 'abgelaufen', 'psource-chat' ) . ')'; endif; ?></td>
+					<td><?php if ( (int) $row->expires_at === 0 ) : echo esc_html__( 'Dauerhaft', 'psource-chat' ); else : echo esc_html( function_exists( 'wp_date' ) ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $row->expires_at ) : date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $row->expires_at + (int) ( get_option( 'gmt_offset' ) * 3600 ) ) ); endif; ?></td>
 					<td><?php echo esc_html( $row->reason ); ?></td>
-					<td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<td><div class="psource-sanctions-actions">
+					<?php if ( ! $row->user_id || $user ) : ?>
+						<button type="button" class="button" hidden data-sanction-edit data-target="<?php echo $row->user_id ? 'user' : 'ip'; ?>" data-user-id="<?php echo esc_attr( $row->user_id ); ?>" data-ip="<?php echo esc_attr( $row->ip_address ); ?>" data-name="<?php echo esc_attr( $name ); ?>" data-kind="<?php echo esc_attr( $row->kind ); ?>" data-read-denied="<?php echo esc_attr( $row->read_denied ); ?>" data-expiry="<?php echo esc_attr( $row->expires_at ); ?>" data-reason="<?php echo str_replace( array( "\r", "\n" ), array( '&#13;', '&#10;' ), esc_attr( $row->reason ) ); ?>"><?php esc_html_e( 'Bearbeiten', 'psource-chat' ); ?></button>
+					<?php endif; ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-sanction-remove data-name="<?php echo esc_attr( $name ); ?>">
 						<?php if ( ! $row->user_id ) : ?>
 							<input type="hidden" name="action" value="psource_chat_sanction_remove_ip"><input type="hidden" name="ip_address" value="<?php echo esc_attr( $row->ip_address ); ?>">
 							<?php wp_nonce_field( 'psource_chat_sanction_remove_ip_' . $row->ip_address ); ?>
@@ -487,10 +595,34 @@ class PSource_Chat_Sanctions {
 					<?php if ( $user && is_multisite() && is_super_admin() && current_user_can( 'manage_network_users' ) ) : ?>
 						<a href="<?php echo esc_url( add_query_arg( 's', $user->user_login, network_admin_url( 'users.php' ) ) ); ?>"><?php esc_html_e( 'In der Netzwerkverwaltung öffnen', 'psource-chat' ); ?></a>
 					<?php endif; ?>
-					</td>
+					</div></td>
 				</tr>
 			<?php endforeach; ?>
-			</tbody></table>
+			<?php if ( ! $rows ) : ?><tr><td colspan="6" class="psource-sanctions-empty"><?php esc_html_e( 'Es sind noch keine Sperren oder Stummschaltungen vorhanden.', 'psource-chat' ); ?></td></tr><?php endif; ?>
+			</tbody></table></div>
+			<p class="psource-sanctions-no-results" hidden><?php esc_html_e( 'Keine passenden Einträge gefunden.', 'psource-chat' ); ?></p>
+			</section>
+			<dialog id="psource-sanction-edit-dialog" class="psource-sanctions-dialog" aria-labelledby="psource-sanction-edit-title">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="psource-sanctions-form">
+					<input type="hidden" name="action" value="psource_chat_sanction_edit">
+					<input type="hidden" name="target"><input type="hidden" name="user_id"><input type="hidden" name="ip_address">
+					<?php wp_nonce_field( 'psource_chat_sanction_edit' ); ?>
+					<h2 id="psource-sanction-edit-title"><?php esc_html_e( 'Sperre bearbeiten', 'psource-chat' ); ?></h2>
+					<p class="psource-sanctions-dialog-target"></p>
+					<label><?php esc_html_e( 'Maßnahme', 'psource-chat' ); ?><select name="kind"><option value="mute"><?php esc_html_e( 'Stummschalten', 'psource-chat' ); ?></option><option value="ban"><?php esc_html_e( 'Bannen', 'psource-chat' ); ?></option></select></label>
+					<label><?php esc_html_e( 'Dauer', 'psource-chat' ); ?><select name="duration_mode"><option value="keep"><?php esc_html_e( 'Bisherigen Ablauf beibehalten', 'psource-chat' ); ?></option><option value="custom"><?php esc_html_e( 'Neue Dauer ab jetzt', 'psource-chat' ); ?></option><option value="permanent"><?php esc_html_e( 'Dauerhafter Bann', 'psource-chat' ); ?></option></select></label>
+					<label data-duration-field hidden><?php esc_html_e( 'Neue Dauer in Minuten', 'psource-chat' ); ?><input type="number" name="minutes" min="1" max="5256000" value="60" disabled></label>
+					<label class="psource-sanctions-check" data-read-field><input type="checkbox" name="read_denied" value="1"> <?php esc_html_e( 'Auch Lesezugriff sperren', 'psource-chat' ); ?></label>
+					<label><?php esc_html_e( 'Interner Grund', 'psource-chat' ); ?><textarea name="reason" rows="3"></textarea></label>
+					<div class="psource-sanctions-dialog-actions"><button type="button" class="button" data-dialog-close><?php esc_html_e( 'Abbrechen', 'psource-chat' ); ?></button><button type="submit" class="button button-primary"><?php esc_html_e( 'Änderungen speichern', 'psource-chat' ); ?></button></div>
+				</form>
+			</dialog>
+			<dialog id="psource-sanction-remove-dialog" class="psource-sanctions-dialog" aria-labelledby="psource-sanction-remove-title">
+				<h2 id="psource-sanction-remove-title"><?php esc_html_e( 'Sperre aufheben?', 'psource-chat' ); ?></h2>
+				<p><?php esc_html_e( 'Die Maßnahme für den folgenden Eintrag wird entfernt:', 'psource-chat' ); ?></p>
+				<p class="psource-sanctions-dialog-target"></p>
+				<div class="psource-sanctions-dialog-actions"><button type="button" class="button" data-dialog-close><?php esc_html_e( 'Abbrechen', 'psource-chat' ); ?></button><button type="button" class="button button-primary" data-confirm-remove><?php esc_html_e( 'Sperre aufheben', 'psource-chat' ); ?></button></div>
+			</dialog>
 		</div>
 		<?php
 	}

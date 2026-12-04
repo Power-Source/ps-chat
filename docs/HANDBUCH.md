@@ -39,6 +39,18 @@ Chat-Kanäle ein. Standardmäßig sind sie deaktiviert. Bei Netzwerkaktivierung
 entscheidet die Netzwerkverwaltung über den Hauptschalter und darüber, ob
 Unterseiten die Kanalvorgaben ändern dürfen.
 
+Die Netzwerkverwaltung kann im Manager unter **Tools → Web-Push →
+Netzwerkweite Kanäle abonnieren** wählen, ob gemeinsame Netzwerk-Kanäle auf
+jeder Website oder nur auf der Netzwerk-Hauptseite angeboten werden. Dazu
+zählen bei PS Chat private Chats und Einladungen sowie Netzwerk-Chats. Der
+Netzwerk-Dashboardchat ist unabhängig davon nur auf der Hauptseite verfügbar.
+Website-, Beitrags-, Seiten-, Widget- und Gruppenchats bleiben an ihre
+jeweilige Website gebunden. Bei zentraler Auswahl müssen Mitglieder ihre
+Netzwerk-Kanäle auf der Hauptseite neu abonnieren; vorhandene Unterseiten-Abos
+werden nicht übertragen und erhalten in diesem Modus keine Benachrichtigungen.
+Ist PS Chat nur auf einer einzelnen Website statt netzwerkweit aktiviert,
+bleiben auch dessen private Kanäle auf dieser Website verfügbar.
+
 Unterstützt werden Website- und Netzwerk-Chat, Beitrags- und Seitenchats,
 Widget- und Dashboardchats, private Einladungen und angenommene private Chats
 sowie Gruppenchats. In den
@@ -71,11 +83,15 @@ Shortcode ein:
 [psource_push_management_settings]
 ```
 
-Mitglieder wählen dort die verfügbaren Kanäle aus, speichern ihre Auswahl und
-bestätigen die Browserfreigabe. Die Auswahl gilt für den jeweiligen Browser
-und die jeweilige Website. Private Chats erscheinen erst nach Annahme der
+Mitglieder wählen dort die verfügbaren Kanäle aus und speichern ihre Auswahl.
+Erst dann fragt der Browser nach der Freigabe, sofern sie noch nicht erteilt
+wurde. Ein Administrator kann sie nicht für Mitglieder erteilen. Die
+Browserfreigabe gilt pro Browser und Origin; unterschiedliche Domains
+benötigen eigene Freigaben. Die Kanal-Auswahl gilt für die jeweilige Website
+und den jeweiligen Browser. Private Chats erscheinen erst nach Annahme der
 Einladung; nach Annahme muss ihr Kanal separat abonniert werden. Dort können
-Kanäle auch wieder abgewählt werden.
+Kanäle auch wieder abgewählt werden. Der Shortcode kann auch in einem
+Shortcode-fähigen Widget eingebunden werden.
 
 In den globalen Chat-Einstellungen kann eine veröffentlichte,
 nicht passwortgeschützte Zielseite über ihre ID ausgewählt werden; `0` führt
@@ -196,7 +212,16 @@ des umgebenden Themes. Farben lassen sich über den Farbwähler auswählen oder
 als Hexwerte wie `#ffffff` eingeben. Der Regler **Deckkraft** reicht von
 0 % (durchsichtig) bis 100 % (undurchsichtig); Transparenz wird als
 achtstelliger Hexwert gespeichert, etwa `#ffffff80`. Mit **Leeren** wird
-wieder die jeweilige Vorgabe übernommen. Die Darstellungs- und Mobile-Styles
+wieder die jeweilige Vorgabe übernommen. In den Einstellungen einer Chatart
+zeigen Farbwähler vorhandene übernommene globale Farben und passende ältere
+Chatfarben mit **Übernommen** an, ohne sie als eigene Einstellung zu speichern.
+Für weitere Farben zeigt **Plugin-Standard** eine Desktop-Vorschau aus den
+Chat-Styles. Theme-, Seiten- oder Mobile-Styles können die tatsächliche Farbe
+verändern. Globale Einstellungen zeigen nur dort Farben, wo globale Werte
+gesetzt sind.
+Die Standard-Nachrichtenblasen behalten auch bei dunklem Systemdesign ihren
+hellen Hintergrund; eine konfigurierte Blasenfarbe hat weiterhin Vorrang.
+Die Darstellungs- und Mobile-Styles
 sind in aufklappbare Kategorien gegliedert. Beitrags- und Seitenchats können
 im Chat-Einfügedialog, Gruppenchats in ihren Gruppeneinstellungen und
 Widgetchats unter **Design → Widgets** individuell angepasst werden. Leere
@@ -213,6 +238,34 @@ unter **Design → Widgets** in eine verfügbare Widget-Zone ein.
 Der **Dashboardchat** ist für Gespräche im Adminbereich gedacht. Aktiviere ihn
 nur für Rollen, die ihn tatsächlich benötigen, und kontrolliere die
 Moderator-Berechtigungen.
+
+### Moderatorabhängige Verfügbarkeit
+
+Für den jeweiligen Chat kannst Du festlegen, dass er ohne aktiven Moderator
+automatisch nicht verfügbar ist oder dass die Nachrichteneingabe bei
+Abwesenheit ausgeblendet wird. Beide Einstellungen verhindern in diesem Fall
+auch das serverseitige Senden von Nachrichten und den Datei-Upload. Ohne
+gespeicherte Einstellung ist die automatische Schließung ausgeschaltet.
+
+Unter **Moderator-Rollen** lassen sich der Wartetext und die Nachricht für den
+verfügbaren Chat getrennt anpassen. Ist ein Moderator im betreffenden Chat
+aktiv, erscheint der verfügbare Status; nach seiner Inaktivität erscheint der
+Wartetext. Die Anzeige ist auch für Gäste und im minimierten Chat sichtbar.
+Eine manuell geschlossene Sitzung bleibt geschlossen, bis ein Moderator sie
+wieder öffnet. Moderatoren können den Chat weiterhin verwalten.
+
+Die Anwesenheit läuft nach mindestens 20 Sekunden beziehungsweise dem
+Dreifachen des längeren Nachrichten- oder Metadaten-Abfrageintervalls ab.
+Die Anzeigedauer in der Teilnehmerliste wird weiterhin unabhängig davon
+eingestellt. Technische Anwesenheitsdatensätze angemeldeter Personen können
+bis zum Ablauf dieser Anwesenheitszeit gespeichert bleiben.
+
+Die bestehenden Einstellungen für Gastanmeldung und Leserechte gelten
+unverändert. Private Chats und gesonderte Supportchats verwenden ihre eigene
+Zugriffsregelung. Wenn das normale Abrufen im minimierten Chat ausgeschaltet
+ist, wird nur die Verfügbarkeit leichtgewichtig aktualisiert; Nachrichten
+werden dort weiterhin nicht abgerufen. Ein Moderator mit abgeschaltetem
+Polling im minimierten Chat gilt nach Ablauf der Anwesenheitszeit als inaktiv.
 
 ## Teilnehmerliste und private Chats
 
@@ -341,15 +394,10 @@ Aufhebung in **Chat-Sperren** aktiv. Stummschaltungen benötigen eine
 positive Dauer. In der Sperrverwaltung und auf der Meldungsseite steht die
 Dauer `0` für einen dauerhaften Bann.
 
-Unter **PS-Chat → Chat-Sperren → Stufe für Stummschaltungen** wählst Du
+Unter **PS-Chat → Chat-Sperren → Moderationsstufe** wählst Du
 websiteweit zwischen **Schreiben sperren** (Standard) und **Schreiben sperren
 und vorhandene Nachrichten bis zur Aufhebung ausblenden**. Wähle die
 gewünschte Stufe und klicke auf **Moderationsstufe speichern**.
-
-![Moderationsstufe und Sperrverwaltung mit Beispieldaten](images/admin-chat-sperren.png)
-
-*Beispiel aus einer isolierten Testinstallation: Die Sperre und das Konto sind
-frei erfunden.*
 
 In der zweiten Stufe erscheinen vorhandene Nachrichten des stummgeschalteten Kontos oder
 der überprüften IP-Adresse als neutraler Platzhalter. Sie werden nicht
@@ -376,9 +424,13 @@ angenommenen Teilnehmern zur Verfügung, die zusätzlich Administrator sind
 oder eine im Frontendchat konfigurierte Moderator-Rolle besitzen. Die Rolle
 als Gastgeber allein verleiht keine websiteweiten Moderationsrechte.
 
-Unter **PS-Chat → Chat-Sperren** können Administratoren Maßnahmen anhand
-einer Benutzer-ID eintragen und aufheben. Abgelaufene Einträge bleiben zur
-Nachvollziehbarkeit in der Liste, sind aber nicht mehr wirksam. Gelöschte
+Unter **PS-Chat → Chat-Sperren** zeigt die Übersicht die Anzahl aktiver
+Maßnahmen, Stummschaltungen und Banns sowie abgelaufener Einträge. Ein Klick
+auf eine Kennzahl filtert die Liste; zusätzlich stehen Statusfilter und eine
+Suche zur Verfügung. Die Schnellzugriffe führen zur neuen Kontosperre, zur
+Moderationsstufe, zur Benutzerverwaltung und zu den IP- und E-Mail-Sperrlisten.
+Abgelaufene Einträge bleiben zur Nachvollziehbarkeit in der Liste, sind aber
+nicht mehr wirksam. Gelöschte
 WordPress-Konten sind entsprechend gekennzeichnet. Die Liste löscht selbst
 keine Benutzerkonten. Ein Link führt von dort zu den bestehenden IP- und
 E-Mail-Sperrlisten. Berechtigte Netzwerkadministratoren können ein noch
@@ -389,13 +441,21 @@ anderen Websites entfernen.
 
 So verwaltest Du eine Kontosperre:
 
-1. Öffne **PS-Chat → Chat-Sperren** und trage die WordPress-Benutzer-ID ein.
+1. Öffne **PS-Chat → Chat-Sperren**, wähle **Neue Sperre** und trage die
+   WordPress-Benutzer-ID ein.
 2. Wähle **Stummschalten** oder **Bannen** und gib die Dauer in Minuten an.
    Nur für einen dauerhaften Bann verwendest Du `0`.
 3. Optional kannst Du beim Bann auch den Lesezugriff sperren und einen
    internen Grund eintragen. Klicke auf **Sperre speichern**.
-4. Um eine Maßnahme vorzeitig zu beenden, wähle in der Sperrliste
-   **Aufheben** neben dem entsprechenden Eintrag.
+4. Über **Bearbeiten** kannst Du Konto- und Gast-IP-Einträge ändern. Der
+   bisherige Ablauf bleibt unverändert, auch bei bereits abgelaufenen
+   Einträgen. Nur wenn Du **Neue Dauer ab jetzt** auswählst, beginnt die
+   angegebene Dauer erneut. Ein dauerhafter Bann benötigt eine neue positive
+   Dauer, um ihn in eine Stummschaltung umzuwandeln.
+5. Um eine Maßnahme zu entfernen, wähle **Aufheben** und bestätige den
+   Dialog. Ohne JavaScript werden neue Kontosperren und das Aufheben weiterhin
+   direkt über die Formulare ausgeführt; Bearbeiten und Listenfilter benötigen
+   JavaScript.
 
 Die Sperren gelten pro Website, auch wenn derselbe Netzwerk-Chat auf mehreren
 Websites erscheint. Sie gelten auch beim Lesen und Schreiben im separaten
@@ -540,9 +600,37 @@ Link-Markierungen verwenden.
 ## Sitzungsprotokolle
 
 Unter **PS-Chat → Session Logs** werden Chat-Sitzungen zur Verwaltung und
-Moderation aufgelistet.
+Moderation aufgelistet. Die Übersicht zeigt die Anzahl der Protokolle und
+ihren Status **Nicht archiviert**, **Archiviert** oder **Versteckt** auf der aktuell
+angezeigten Seite. Suche und Filter berücksichtigen dagegen die gesamte
+Liste; bei mehreren Seiten kannst Du unten oder oben weiterblättern.
 
-![Sitzungsprotokolle](images/admin-session-logs.png)
+- **Protokolle nach Chat** gruppiert alle nicht privaten Chats im jeweiligen
+  Verwaltungsbereich nach Chat-ID und Chat-Typ, unabhängig von den
+  Tabellenfiltern und der aktuellen Seite. **Protokolle anzeigen** setzt
+  die Tabellenfilter auf diesen Chat zurück. Private Chats bleiben über den
+  bisherigen Typfilter zugänglich und werden nicht in dieser Gruppenübersicht
+  aufgeführt.
+- Hat ein Chat mehrere nicht archivierte Protokolleinträge, weist die Gruppe
+  darauf hin und zeigt, wie viele davon keine zugeordneten Nachrichten haben.
+  Dabei zählen auch ausgeblendete oder archivierte Nachrichten als
+  Zuordnung. **Offen** bedeutet in der Protokollliste „nicht archiviert“,
+  nicht, dass der Chat gerade benutzt wird. Die Übersicht verändert, löscht
+  oder vereinigt keine Protokolle; prüfe Einträge vor einer Bereinigung.
+- Mit **Nachrichten durchsuchen** suchst Du in Nachrichteninhalten nach
+  passenden Sitzungen. Über die Filter grenzt Du Status, Chat, Typ und
+  Zeitraum ein. **Alle Filter zurücksetzen** stellt die Übersicht wieder her.
+- **Details** öffnet die Nachrichten einer Sitzung. Bei offenen Sitzungen
+  führt **Chat anzeigen** zur Live-Ansicht. Je nach Status stehen weitere
+  Aktionen zum Aus- oder Einblenden und Löschen zur Verfügung. Über die
+  Kontrollkästchen und die Mehrfachaktionen kannst Du mehrere Einträge
+  verwalten.
+- Teilnehmer und Moderatoren sind zusätzlich mit **aktiv** oder
+  **nicht aktiv** gekennzeichnet. Die Chat-Sperren erreichst Du über den
+  Schnellzugriff in der Website-Verwaltung.
+
+Auf kleinen Bildschirmen lässt sich die Tabelle seitlich verschieben. Auch in
+der Nachrichtenansicht bleiben Suche, Filter und Mehrfachaktionen verfügbar.
 
 Nutze Protokolle nur für die vorgesehenen administrativen Zwecke. Lege
 Aufbewahrungs- und Löschkonzepte passend zu Deiner Datenschutzerklärung fest.

@@ -221,8 +221,10 @@ class PSource_Chat_Upload {
 
 		// Nachricht über das Chat-System senden
 		$result = $psource_chat->chat_session_send_message( $message, $chat_session );
-		
-		if ( $result ) {
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( $result->get_error_message(), 403 );
+		} elseif ( $result ) {
 			wp_send_json_success( 'Nachricht gesendet' );
 		} else {
 			wp_send_json_error( 'Fehler beim Senden der Nachricht' );
@@ -261,6 +263,10 @@ class PSource_Chat_Upload {
 		}
 		if ( ! psource_chat_session_access( $chat_session ) || PSource_Chat_Sanctions::current_user_cannot_write() ) {
 			wp_send_json_error( __( 'Du kannst in diesem Chat keine Dateien hochladen.', 'psource-chat' ), 403 );
+		}
+		$availability = $psource_chat->chat_session_check_moderator_availability( $chat_session );
+		if ( is_wp_error( $availability ) ) {
+			wp_send_json_error( $availability->get_error_message(), 403 );
 		}
 
 		// Datei prüfen

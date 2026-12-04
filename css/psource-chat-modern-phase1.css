@@ -288,7 +288,8 @@ div.psource-chat-box div.psource-chat-module-messages-list div.psource-chat-row.
 }
 
 div.psource-chat-box div.psource-chat-module-messages-list .psource-chat-row-content p.psource-chat-message {
-  background: var(--psource-color-bg-secondary);
+  /* Message text uses the configured color, independent of system dark mode. */
+  background: #f8f9fa;
   border: 1px solid var(--psource-color-border-light);
   border-radius: 0.45rem;
   padding: 0.38rem 0.5rem;
@@ -883,6 +884,40 @@ div.psource-chat-box div.psource-chat-module-header .psource-chat-title-text {
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+div.psource-chat-box div.psource-chat-module-header div.psource-chat-has-availability {
+  height: auto;
+  line-height: 1.2;
+}
+
+div.psource-chat-box div.psource-chat-module-header .psource-chat-moderator-availability {
+  display: block;
+  overflow: hidden;
+  font-size: 0.75em;
+  font-weight: normal;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+div.psource-chat-box .psource-chat-dashboard-availability {
+  padding: 0.4em 0.75em;
+  font-size: 0.875em;
+}
+
+#psource-chat-mobile-group .psource-chat-mobile-availability {
+  display: none;
+}
+
+#psource-chat-mobile-group.psource-chat-mobile-minimized .psource-chat-mobile-availability:not([hidden]) {
+  display: block;
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 0.75em;
+  font-weight: normal;
+  line-height: 1.2;
   text-overflow: ellipsis;
 }
 
